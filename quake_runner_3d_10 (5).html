@@ -1,0 +1,2980 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>QUAKE RUNNER — 10 ด่านเอาชีวิตรอดแผ่นดินไหว (3D Shaded)</title>
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ Noto Sans Thai และ Prompt เพื่อความคมชัด อ่านง่าย และดูมีมิติแบบงานนำเสนอ -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Prompt:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* ตั้งค่าฟอนต์หลักและป้องกันการเลื่อนหน้าจอโดยไม่ตั้งใจบนมือถือ */
+        :root {
+            --paper-bg: #ebe4d6;
+            --paper-light: #f6f1e7;
+            --ink-dark: #18202c;
+            --slate-3d: #334155;
+            --amber-3d: #f59e0b;
+            --emerald-3d: #10b981;
+            --rose-3d: #e11d48;
+        }
+
+        html, body {
+            font-family: 'Noto Sans Thai', 'Prompt', sans-serif;
+            background-color: var(--paper-bg);
+            color: var(--ink-dark);
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .font-display {
+            font-family: 'Prompt', 'Noto Sans Thai', sans-serif;
+        }
+
+        /* พื้นผิวผนังปูน/กระดาษอาร์ตอุ่นๆ มีมิติแสงเงา (3D-shaded paper texture โดยไม่มีเส้นตาราง) */
+        .paper-texture {
+            background-color: #ece5d8;
+            background-image:
+                radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.78) 0%, transparent 48%),
+                radial-gradient(circle at 85% 88%, rgba(180, 166, 142, 0.34) 0%, transparent 55%),
+                radial-gradient(circle at 50% 50%, rgba(255, 252, 245, 0.45) 0%, rgba(214, 199, 178, 0.25) 100%);
+            background-size: 100% 100%, 100% 100%, 100% 100%;
+        }
+
+        /* แผงการ์ดแบบ 3D Shaded มีขอบนูนและเงาตกกระทบเชิงซ้อน */
+        .panel-3d {
+            background: linear-gradient(165deg, #fffdf9 0%, #f5efe3 65%, #ebe2d2 100%);
+            border: 2.5px solid #1e293b;
+            border-radius: 1.15rem;
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.9),
+                inset 0 -3px 0 rgba(148, 163, 184, 0.25),
+                0 6px 0 #1e293b,
+                0 14px 24px rgba(15, 23, 42, 0.16);
+        }
+
+        /* การ์ดย่อยแบบ 3D */
+        .card-3d {
+            background: linear-gradient(180deg, #ffffff 0%, #f8f4ec 100%);
+            border: 2px solid #1e293b;
+            border-radius: 0.95rem;
+            box-shadow:
+                inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+                0 4px 0 #1e293b,
+                0 8px 14px rgba(15, 23, 42, 0.1);
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .card-3d:hover {
+            transform: translateY(-2px);
+            box-shadow:
+                inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+                0 6px 0 #1e293b,
+                0 12px 18px rgba(15, 23, 42, 0.14);
+        }
+
+        /* ปุ่มกดแบบ 3D Tactile กดแล้วจมลงตามขอบด้านล่าง */
+        .btn-3d {
+            border: 2.5px solid #0f172a;
+            border-radius: 0.9rem;
+            font-family: 'Prompt', 'Noto Sans Thai', sans-serif;
+            font-weight: 700;
+            transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .btn-3d:active, .btn-3d.is-active {
+            transform: translateY(4px);
+        }
+
+        .btn-3d-primary {
+            background: linear-gradient(180deg, #34d399 0%, #10b981 55%, #059669 100%);
+            color: #06281e;
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.55),
+                0 5px 0 #0f172a,
+                0 10px 16px rgba(5, 150, 105, 0.25);
+        }
+        .btn-3d-primary:active, .btn-3d-primary.is-active {
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.4),
+                0 1px 0 #0f172a,
+                0 4px 8px rgba(5, 150, 105, 0.2);
+        }
+
+        .btn-3d-amber {
+            background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 55%, #d97706 100%);
+            color: #271602;
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.6),
+                0 5px 0 #0f172a,
+                0 10px 16px rgba(217, 119, 6, 0.22);
+        }
+        .btn-3d-amber:active, .btn-3d-amber.is-active {
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.4),
+                0 1px 0 #0f172a;
+        }
+
+        .btn-3d-slate {
+            background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 60%, #cbd5e1 100%);
+            color: #0f172a;
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.85),
+                0 5px 0 #0f172a,
+                0 8px 14px rgba(15, 23, 42, 0.14);
+        }
+        .btn-3d-slate:active, .btn-3d-slate.is-active {
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.6),
+                0 1px 0 #0f172a;
+        }
+
+        .btn-3d-rose {
+            background: linear-gradient(180deg, #fb7185 0%, #e11d48 60%, #be123c 100%);
+            color: #ffffff;
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.45),
+                0 5px 0 #0f172a,
+                0 10px 16px rgba(225, 29, 72, 0.25);
+        }
+        .btn-3d-rose:active, .btn-3d-rose.is-active {
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.3),
+                0 1px 0 #0f172a;
+        }
+
+        /* กรอบแคนวาส 3D */
+        .canvas-frame-3d {
+            border: 3px solid #0f172a;
+            border-radius: 1.15rem;
+            box-shadow:
+                inset 0 0 0 2px rgba(255, 255, 255, 0.25),
+                0 7px 0 #0f172a,
+                0 16px 28px rgba(15, 23, 42, 0.25);
+            overflow: hidden;
+            background: #141c27;
+        }
+
+        /* ป้ายสถานะโบนัสที่กำลังใช้งาน */
+        .bonus-pill {
+            border: 2px solid #0f172a;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #0f172a;
+            animation: pulseSoft 1.2s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulseSoft {
+            0% { transform: translateY(0px) scale(1); }
+            100% { transform: translateY(-1.5px) scale(1.02); }
+        }
+
+        /* แถบเลื่อนบางๆ สวยงาม */
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.06);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(15, 23, 42, 0.28);
+            border-radius: 999px;
+        }
+
+        /* แอนิเมชันสลับสไลด์แบบ 3D Flip/Slide */
+        @keyframes slideEnter {
+            0% {
+                opacity: 0;
+                transform: translateY(10px) scale(0.985);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .slide-stage-anim {
+            animation: slideEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        @keyframes faultShake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-3px, 2px); }
+            50% { transform: translate(3px, -2px); }
+            75% { transform: translate(-2px, -1px); }
+        }
+        .shake-demo {
+            animation: faultShake 0.14s linear infinite;
+        }
+    </style>
+</head>
+<body class="paper-texture min-h-screen flex flex-col justify-between antialiased selection:bg-amber-300 selection:text-slate-900">
+
+    <!-- ส่วนหัวด้านบนของแอป (ซ่อนตอนอยู่หน้าประตูเข้าเกมเพื่อให้หน้าแรกสะอาดเรียบง่าย) -->
+    <header id="app-header" class="hidden w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 sm:gap-3 cursor-pointer" onclick="switchView('gate')" title="กลับหน้าเข้าเกม">
+            <!-- ตราสัญลักษณ์ 3D -->
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600 border-2 border-slate-900 shadow-[0_4px_0_#0f172a] flex items-center justify-center shrink-0">
+                <svg class="w-7 h-7 text-slate-950 drop-shadow-[0_1px_0_rgba(255,255,255,0.6)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h1 class="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 leading-none">
+                        QUAKE RUNNER
+                    </h1>
+                    <span class="px-2 py-0.5 text-[11px] sm:text-xs font-bold rounded-md bg-slate-900 text-amber-300 border border-slate-950 shadow-[0_2px_0_#475569]">
+                        สไลด์ความรู้ + เกม 10 ด่าน
+                    </span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-700 font-medium mt-0.5">
+                    สร้างโดย <strong class="text-slate-900">i4o532</strong>
+                </p>
+            </div>
+        </div>
+
+        <!-- ปุ่มสลับหน้าหลัก / สไลด์ความรู้ / ตารางคะแนน / เสียง -->
+        <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-nav-gate" onclick="switchView('gate')" class="btn-3d btn-3d-slate px-3 py-1.5 text-xs sm:text-sm flex items-center gap-1.5">
+                <span>หน้าแรก</span>
+            </button>
+            <button id="btn-nav-slides" onclick="switchView('slides')" class="btn-3d btn-3d-primary px-3 py-1.5 text-xs sm:text-sm flex items-center gap-1.5">
+                <span>สไลด์นำเสนอ</span>
+            </button>
+            <button id="btn-nav-brief" onclick="switchView('brief')" class="btn-3d btn-3d-slate px-3 py-1.5 text-xs sm:text-sm flex items-center gap-1.5">
+                <span>สรุป 3 หัวข้อ</span>
+            </button>
+            <button id="btn-nav-board" onclick="switchView('board')" class="btn-3d btn-3d-amber px-3 py-1.5 text-xs sm:text-sm flex items-center gap-1.5">
+                <span>ตารางคะแนน</span>
+            </button>
+            <button id="btn-sound-toggle" onclick="toggleSound()" class="btn-3d btn-3d-slate px-2.5 py-1.5 text-xs sm:text-sm flex items-center gap-1" title="เปิด/ปิดเสียง">
+                <span id="sound-icon">🔊</span>
+                <span id="sound-label" class="hidden sm:inline">เสียงเปิด</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- พื้นที่เนื้อหาหลัก -->
+    <main class="w-full max-w-6xl mx-auto px-3 sm:px-6 py-2 sm:py-3 flex-1 flex flex-col justify-center">
+
+        <!-- ========================================================= -->
+        <!-- หน้า 0: หน้ากดเข้าเกม (Entry Gate) แบบเรียบง่าย              -->
+        <!-- ========================================================= -->
+        <section id="view-gate" class="w-full max-w-md mx-auto my-auto py-8">
+            <div class="panel-3d px-6 py-9 sm:px-8 sm:py-10 text-center space-y-6">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600 border-2 border-slate-900 shadow-[0_5px_0_#0f172a] flex items-center justify-center">
+                    <svg class="w-9 h-9 text-slate-950 drop-shadow-[0_1px_0_rgba(255,255,255,0.65)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                    </svg>
+                </div>
+
+                <div class="space-y-1.5">
+                    <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
+                        QUAKE <span class="text-emerald-600">RUNNER</span>
+                    </h1>
+                    <p class="text-sm font-bold text-slate-600">
+                        สร้างโดย <span class="text-slate-900">i4o532</span>
+                    </p>
+                </div>
+
+                <div class="text-left space-y-1.5">
+                    <label for="gate-player-name-input" class="block text-xs font-extrabold text-slate-800">
+                        ชื่อผู้เล่น / ผู้นำเสนอ
+                    </label>
+                    <input id="gate-player-name-input" type="text" maxlength="16" placeholder="พิมพ์ชื่อของคุณ (เช่น กล้า)"
+                        oninput="syncPlayerNameFromGate(this.value)"
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); enterGameBrief(); }"
+                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-900 bg-white text-slate-900 font-bold text-sm shadow-[inset_0_2px_4px_rgba(15,23,42,0.08)] focus:outline-none focus:ring-2 focus:ring-amber-400">
+                </div>
+
+                <div class="space-y-2.5 pt-1">
+                    <button id="btn-gate-slides" type="button" onclick="if(window.openSlideDeck)window.openSlideDeck()" class="btn-3d btn-3d-amber w-full py-3.5 text-base sm:text-lg flex items-center justify-center gap-2">
+                        <span>เปิดสไลด์นำเสนอแผ่นดินไหว</span>
+                        <span>📑</span>
+                    </button>
+                    <button id="btn-gate-brief" type="button" onclick="if(window.enterGameBrief)window.enterGameBrief()" class="btn-3d btn-3d-primary w-full py-3.5 text-base sm:text-lg flex items-center justify-center gap-2">
+                        <span>เข้าสู่เกม 10 ด่าน</span>
+                        <span>▶</span>
+                    </button>
+                    <button id="btn-gate-board" type="button" onclick="if(window.switchView)window.switchView('board')" class="btn-3d btn-3d-slate w-full py-2.5 text-xs sm:text-sm">
+                        ดูตารางคะแนนห้องเรียน
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- หน้าใหม่: สไลด์นำเสนอเรื่องแผ่นดินไหวแบบโต้ตอบ (Interactive Slides) -->
+        <!-- ========================================================= -->
+        <section id="view-slides" class="hidden space-y-3.5">
+            <!-- แถบควบคุมสไลด์ด้านบน -->
+            <div class="panel-3d px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span id="slide-counter-badge" class="px-3 py-1 rounded-xl bg-slate-900 text-amber-300 border-2 border-slate-950 font-display font-extrabold text-xs sm:text-sm">
+                        สไลด์ 1 / 6
+                    </span>
+                    <span id="slide-topic-pill" class="px-2.5 py-1 rounded-lg bg-amber-100 border border-slate-900 text-slate-900 text-xs font-extrabold">
+                        บทนำ & ความหมาย
+                    </span>
+                </div>
+
+                <!-- จุดเลือกสไลด์ด่วน (Dots) -->
+                <div id="slide-dots" class="flex items-center gap-1.5">
+                    <!-- เติมด้วย JS -->
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleSlideAutoplay()" id="btn-slide-auto" class="btn-3d btn-3d-slate px-3 py-1.5 text-xs">
+                        ▶ เล่นอัตโนมัติ
+                    </button>
+                    <button onclick="startGame()" class="btn-3d btn-3d-primary px-3.5 py-1.5 text-xs sm:text-sm">
+                        ไปเล่นเกม 10 ด่าน ▶
+                    </button>
+                </div>
+            </div>
+
+            <!-- พื้นที่เวทีสไลด์หลัก (รองรับการปัดซ้าย-ขวาบนมือถือ) -->
+            <div id="slide-stage-wrapper" class="panel-3d p-5 sm:p-7 min-h-[390px] sm:min-h-[430px] flex flex-col justify-between relative overflow-hidden">
+                <div id="slide-content-area" class="slide-stage-anim flex-1 flex flex-col justify-center">
+                    <!-- เนื้อหาสไลด์จะเรนเดอร์ที่นี่ -->
+                </div>
+
+                <!-- แถบนำทางสไลด์ด้านล่าง -->
+                <div class="pt-4 mt-4 border-t-2 border-slate-900/15 flex flex-wrap items-center justify-between gap-3">
+                    <button id="btn-slide-prev" onclick="prevSlide()" class="btn-3d btn-3d-slate px-4 py-2 text-xs sm:text-sm flex items-center gap-1.5">
+                        <span>◄</span>
+                        <span>สไลด์ก่อนหน้า</span>
+                    </button>
+
+                    <div class="text-xs font-bold text-slate-600 text-center">
+                        กดปุ่มลูกศร <span class="px-1.5 py-0.5 rounded bg-slate-200 border border-slate-400 text-slate-900">◄</span> / <span class="px-1.5 py-0.5 rounded bg-slate-200 border border-slate-400 text-slate-900">►</span> หรือปัดหน้าจอเพื่อเปลี่ยนสไลด์
+                    </div>
+
+                    <button id="btn-slide-next" onclick="nextSlide()" class="btn-3d btn-3d-amber px-4 py-2 text-xs sm:text-sm flex items-center gap-1.5">
+                        <span>สไลด์ถัดไป</span>
+                        <span>►</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- หน้า 1: สรุปความรู้ 3 หัวข้อ & วิธีเล่นก่อนเริ่มเกม 10 ด่าน    -->
+        <!-- ========================================================= -->
+        <section id="view-brief" class="hidden space-y-4">
+            <!-- แถบนำทางด่วนไปเล่นเกม -->
+            <div class="panel-3d p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div class="space-y-1">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-700 text-emerald-900 text-xs font-bold">
+                        <span>พร้อมฝึกซ้อม 10 สถานการณ์แผ่นดินไหว</span>
+                    </div>
+                    <h2 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
+                        วิธีเล่นและทบทวน 3 หัวข้อหลัก ก่อนลงสนาม 10 ด่าน (80 วินาที)
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-600">
+                        เรียนรู้สาเหตุ ผลกระทบ และวิธีปฏิบัติตัวที่ถูกต้อง ผ่านเกมที่ต้องทั้ง <strong class="text-slate-900">ขยับหลบ กระโดด หมอบเกาะโต๊ะ เก็บไอเทมโบนัส</strong> และวิ่งไปให้ถึง <strong class="text-emerald-700">EXIT</strong>
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <input id="player-name-input" type="text" maxlength="16" placeholder="กรอกชื่อผู้เล่น (เช่น กล้า)"
+                        oninput="syncPlayerNameFromBrief(this.value)"
+                        class="px-3.5 py-2.5 rounded-xl border-2 border-slate-900 bg-white text-slate-900 font-semibold text-sm shadow-[inset_0_2px_4px_rgba(15,23,42,0.08)] focus:outline-none focus:ring-2 focus:ring-amber-400 w-full sm:w-48">
+                    <button onclick="startGame()" class="btn-3d btn-3d-primary px-5 py-2.5 text-sm sm:text-base flex items-center justify-center gap-2 w-full sm:w-auto">
+                        <span>เริ่มเล่น 10 ด่าน</span>
+                        <span>▶</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- การ์ดความรู้ 3 หัวข้อ แบบ 3D Shaded + SVG -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
+                <!-- หัวข้อ 1: สาเหตุ -->
+                <article class="card-3d p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="px-2.5 py-0.5 rounded-lg bg-sky-100 border border-sky-800 text-sky-950 text-xs font-extrabold">
+                                หัวข้อที่ 1 • สาเหตุ
+                            </span>
+                            <span class="text-xs font-bold text-slate-500">เปลือกโลก & รอยเลื่อน</span>
+                        </div>
+
+                        <!-- ภาพ SVG แบบมีแสงเงา 3D -->
+                        <div class="w-full h-32 rounded-xl border-2 border-slate-900 bg-gradient-to-b from-sky-100 via-amber-50 to-amber-200/70 overflow-hidden mb-3 shadow-[inset_0_2px_6px_rgba(15,23,42,0.12)] flex items-center justify-center">
+                            <svg viewBox="0 0 320 120" class="w-full h-full">
+                                <defs>
+                                    <linearGradient id="plateLeft" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0%" stop-color="#926c4b"/>
+                                        <stop offset="100%" stop-color="#5c3d24"/>
+                                    </linearGradient>
+                                    <linearGradient id="plateRight" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0%" stop-color="#b48358"/>
+                                        <stop offset="100%" stop-color="#6e492b"/>
+                                    </linearGradient>
+                                    <linearGradient id="magmaGlow" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stop-color="#f97316"/>
+                                        <stop offset="100%" stop-color="#dc2626"/>
+                                    </linearGradient>
+                                </defs>
+                                <!-- ชั้นหินและรอยเลื่อน -->
+                                <polygon points="0,48 152,48 134,120 0,120" fill="url(#plateLeft)" stroke="#0f172a" stroke-width="2.5"/>
+                                <polygon points="168,48 320,48 320,120 150,120" fill="url(#plateRight)" stroke="#0f172a" stroke-width="2.5"/>
+                                <!-- โซนพลังงานสะสมตรงกลาง -->
+                                <polygon points="152,48 168,48 150,120 134,120" fill="url(#magmaGlow)" stroke="#0f172a" stroke-width="2"/>
+                                <!-- คลื่นสั่นสะเทือน -->
+                                <path d="M70,24 Q90,10 110,24 T150,24" fill="none" stroke="#ea580c" stroke-width="3" stroke-linecap="round"/>
+                                <path d="M170,24 Q190,10 210,24 T250,24" fill="none" stroke="#ea580c" stroke-width="3" stroke-linecap="round"/>
+                                <!-- ลูกศรแรงกด -->
+                                <path d="M36,76 L86,76" stroke="#fef08a" stroke-width="4" stroke-linecap="round"/>
+                                <polygon points="86,70 98,76 86,82" fill="#fef08a"/>
+                                <path d="M284,76 L234,76" stroke="#fef08a" stroke-width="4" stroke-linecap="round"/>
+                                <polygon points="234,70 222,76 234,82" fill="#fef08a"/>
+                                <text x="160" y="106" text-anchor="middle" font-size="12" font-weight="800" fill="#ffffff" stroke="#0f172a" stroke-width="0.6">รอยเลื่อน & แรงเค้นเปลือกโลก</text>
+                            </svg>
+                        </div>
+
+                        <h3 class="font-display font-bold text-base sm:text-lg text-slate-900 mb-1">
+                            การเคลื่อนที่ของแผ่นเปลือกโลกและรอยเลื่อน
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                            เกิดจากการปลดปล่อยพลังงานสะสมเมื่อแผ่นเปลือกโลกชน เฉือน หรือแยกตัวตามแนวรอยเลื่อน รวมถึงภูเขาไฟหรือกิจกรรมของมนุษย์ ทำให้เกิดคลื่นไหวสะเทือนและอาฟเตอร์ช็อกตามมาได้
+                        </p>
+                    </div>
+                    <div class="mt-3 pt-2.5 border-t border-slate-200 text-xs font-semibold text-slate-600 flex justify-between">
+                        <span>จุดเน้นในเกม:</span>
+                        <span class="text-slate-900">รอยแยกพื้น & อาฟเตอร์ช็อก</span>
+                    </div>
+                </article>
+
+                <!-- หัวข้อ 2: ผลกระทบ -->
+                <article class="card-3d p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="px-2.5 py-0.5 rounded-lg bg-rose-100 border border-rose-800 text-rose-950 text-xs font-extrabold">
+                                หัวข้อที่ 2 • ผลกระทบ
+                            </span>
+                            <span class="text-xs font-bold text-slate-500">อาคาร • พื้นดิน • ชีวิต</span>
+                        </div>
+
+                        <!-- ภาพ SVG ผลกระทบ -->
+                        <div class="w-full h-32 rounded-xl border-2 border-slate-900 bg-gradient-to-b from-rose-50 via-amber-50 to-slate-200 overflow-hidden mb-3 shadow-[inset_0_2px_6px_rgba(15,23,42,0.12)] flex items-center justify-center">
+                            <svg viewBox="0 0 320 120" class="w-full h-full">
+                                <!-- พื้น 3D -->
+                                <polygon points="0,92 320,92 320,120 0,120" fill="#64748b" stroke="#0f172a" stroke-width="2.5"/>
+                                <!-- อาคารเอียง -->
+                                <g transform="translate(86, 26) rotate(-7 35 66)">
+                                    <rect x="0" y="0" width="70" height="66" rx="4" fill="#e2e8f0" stroke="#0f172a" stroke-width="2.5"/>
+                                    <polygon points="70,0 84,8 84,74 70,66" fill="#94a3b8" stroke="#0f172a" stroke-width="2"/>
+                                    <rect x="12" y="12" width="16" height="14" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"/>
+                                    <rect x="40" y="12" width="16" height="14" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"/>
+                                    <rect x="12" y="34" width="16" height="14" fill="#fca5a5" stroke="#0f172a" stroke-width="1.5"/>
+                                    <rect x="40" y="34" width="16" height="14" fill="#fde047" stroke="#0f172a" stroke-width="1.5"/>
+                                </g>
+                                <!-- ของหล่น -->
+                                <rect x="202" y="36" width="22" height="14" rx="2" fill="#f59e0b" stroke="#0f172a" stroke-width="2" transform="rotate(18 213 43)"/>
+                                <circle cx="250" cy="54" r="9" fill="#ef4444" stroke="#0f172a" stroke-width="2"/>
+                                <!-- รอยร้าวบนพื้น -->
+                                <polyline points="168,92 176,104 166,114 178,120" fill="none" stroke="#0f172a" stroke-width="2.5"/>
+                                <text x="235" y="109" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">สิ่งของร่วง & โครงสร้างทรุด</text>
+                            </svg>
+                        </div>
+
+                        <h3 class="font-display font-bold text-base sm:text-lg text-slate-900 mb-1">
+                            อันตรายจากของตก อาคารเสียหาย และพื้นทรุด
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                            แรงสั่นทำให้โคมไฟ ตู้ กระจก และเศษวัสดุร่วงหล่น พื้นดินอาจเกิดรอยแยกหรือทรุดตัว รวมถึงเสี่ยงอัคคีภัยหรือไฟฟ้าลัดวงจร จึงต้องระวังทั้งระหว่างสั่นและช่วงอพยพ
+                        </p>
+                    </div>
+                    <div class="mt-3 pt-2.5 border-t border-slate-200 text-xs font-semibold text-slate-600 flex justify-between">
+                        <span>จุดเน้นในเกม:</span>
+                        <span class="text-rose-700">หลบของตก & ข้ามสิ่งกีดขวาง</span>
+                    </div>
+                </article>
+
+                <!-- หัวข้อ 3: การรับมือและเอาชีวิตรอด -->
+                <article class="card-3d p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <span class="px-2.5 py-0.5 rounded-lg bg-emerald-100 border border-emerald-800 text-emerald-950 text-xs font-extrabold">
+                                หัวข้อที่ 3 • การปฏิบัติตัว
+                            </span>
+                            <span class="text-xs font-bold text-slate-500">หมอบ • เกาะ • ยึด</span>
+                        </div>
+
+                        <!-- ภาพ SVG หมอบ เกาะ ยึด -->
+                        <div class="w-full h-32 rounded-xl border-2 border-slate-900 bg-gradient-to-b from-emerald-50 via-teal-50 to-emerald-200/70 overflow-hidden mb-3 shadow-[inset_0_2px_6px_rgba(15,23,42,0.12)] flex items-center justify-center">
+                            <svg viewBox="0 0 320 120" class="w-full h-full">
+                                <!-- พื้น -->
+                                <rect x="0" y="96" width="320" height="24" fill="#94a3b8" stroke="#0f172a" stroke-width="2"/>
+                                <!-- โต๊ะ 3D -->
+                                <rect x="64" y="54" width="136" height="10" rx="2" fill="#d97706" stroke="#0f172a" stroke-width="2.5"/>
+                                <polygon points="64,54 76,47 212,47 200,54" fill="#fbbf24" stroke="#0f172a" stroke-width="2"/>
+                                <rect x="74" y="64" width="9" height="32" fill="#92400e" stroke="#0f172a" stroke-width="2"/>
+                                <rect x="181" y="64" width="9" height="32" fill="#92400e" stroke="#0f172a" stroke-width="2"/>
+                                <!-- คนหมอบใต้โต๊ะ -->
+                                <circle cx="114" cy="78" r="9" fill="#fde68a" stroke="#0f172a" stroke-width="2"/>
+                                <path d="M123,78 Q144,72 154,94 L106,94 Q108,82 123,78 Z" fill="#10b981" stroke="#0f172a" stroke-width="2"/>
+                                <path d="M106,76 Q114,68 122,76" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>
+                                <!-- ป้าย EXIT -->
+                                <rect x="234" y="34" width="54" height="62" rx="4" fill="#059669" stroke="#0f172a" stroke-width="2.5"/>
+                                <text x="261" y="56" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff">EXIT</text>
+                                <path d="M251,74 L268,74 M262,68 L269,74 L262,80" fill="none" stroke="#a7f3d0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+
+                        <h3 class="font-display font-bold text-base sm:text-lg text-slate-900 mb-1">
+                            หมอบ–กำบัง–ยึดมั่น แล้วอพยพเมื่อสั่นสงบ
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                            เมื่อสั่นแรงให้มุดใต้โต๊ะแข็งแรง หมอบลง ปกป้องศีรษะและคอ แล้วเกาะขาโต๊ะไว้จนแรงสั่นเบาลง จึงค่อยอพยพออกนอกอาคารอย่างมีสติ ไม่ใช้ลิฟต์ และเก็บชุดอุปกรณ์ฉุกเฉินช่วยเพิ่มแต้มและความปลอดภัย
+                        </p>
+                    </div>
+                    <div class="mt-3 pt-2.5 border-t border-slate-200 text-xs font-semibold text-slate-600 flex justify-between">
+                        <span>จุดเน้นในเกม:</span>
+                        <span class="text-emerald-700">เกาะโต๊ะ x2 • เก็บโบนัส • ไป EXIT</span>
+                    </div>
+                </article>
+            </div>
+
+            <!-- แถบอธิบายของโบนัส 3 ชนิดและกติกา 10 ด่านย่อ -->
+            <div class="panel-3d p-3.5 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+                <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div class="p-2.5 rounded-xl bg-rose-50 border-2 border-slate-900 shadow-[0_3px_0_#0f172a] flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-lg bg-rose-500 text-white border-2 border-slate-900 flex items-center justify-center font-extrabold text-sm shrink-0">+HP</span>
+                        <div class="text-xs leading-tight">
+                            <div class="font-extrabold text-slate-900">ชุดปฐมพยาบาล</div>
+                            <div class="text-slate-600 font-medium">+12% HP และ +250 แต้ม</div>
+                        </div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-sky-50 border-2 border-slate-900 shadow-[0_3px_0_#0f172a] flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-lg bg-sky-500 text-white border-2 border-slate-900 flex items-center justify-center font-extrabold text-xs shrink-0">1.5x</span>
+                        <div class="text-xs leading-tight">
+                            <div class="font-extrabold text-slate-900">น้ำดื่ม & ไฟฉาย</div>
+                            <div class="text-slate-600 font-medium">+300 แต้ม & คูณ 1.5x (6วิ)</div>
+                        </div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-amber-50 border-2 border-slate-900 shadow-[0_3px_0_#0f172a] flex items-center gap-2.5">
+                        <span class="w-9 h-9 rounded-lg bg-amber-400 text-slate-950 border-2 border-slate-900 flex items-center justify-center font-extrabold text-xs shrink-0">⚡🛡️</span>
+                        <div class="text-xs leading-tight">
+                            <div class="font-extrabold text-slate-900">นกหวีด & กระเป๋า</div>
+                            <div class="text-slate-600 font-medium">+400 แต้ม & วิ่งไว+กันชน</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 text-xs sm:text-sm text-slate-700 bg-slate-100/90 border-2 border-slate-900 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span class="font-extrabold text-slate-900">ปุ่มบังคับ:</span>
+                        <span class="font-semibold">A/D หรือ ◄/► เดิน • W/▲/Space กระโดด • S/▼/Shift หมอบเกาะโต๊ะ</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- หน้า 2: หน้าจอเล่นเกม 10 ด่าน (80 วินาที)                      -->
+        <!-- ========================================================= -->
+        <section id="view-game" class="hidden space-y-2.5">
+            <!-- แถบ HUD ด้านบน -->
+            <div class="panel-3d px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                <!-- ด่านและเวลา -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="px-3 py-1 rounded-xl bg-slate-900 text-amber-300 border-2 border-slate-950 shadow-[0_3px_0_#475569] font-display font-extrabold text-xs sm:text-sm">
+                        ด่าน <span id="hud-stage">1</span>/10
+                    </div>
+                    <div class="px-3 py-1 rounded-xl bg-amber-100 text-slate-950 border-2 border-slate-900 shadow-[0_3px_0_#0f172a] font-display font-extrabold text-xs sm:text-sm tabular-nums">
+                        เวลา <span id="hud-time">80.0</span> วิ
+                    </div>
+                    <div id="hud-stage-title" class="hidden md:block text-xs sm:text-sm font-bold text-slate-800 truncate max-w-[230px]">
+                        ด่าน 1: สั่นเตือนเบื้องต้นและของตก
+                    </div>
+                </div>
+
+                <!-- พลังชีวิต (HP) -->
+                <div class="flex items-center gap-2 flex-1 max-w-[210px] min-w-[130px]">
+                    <span class="text-xs font-extrabold text-slate-900 shrink-0">HP</span>
+                    <div class="w-full h-4 rounded-full bg-slate-200 border-2 border-slate-900 overflow-hidden shadow-[inset_0_2px_4px_rgba(15,23,42,0.2)]">
+                        <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150" style="width: 100%;"></div>
+                    </div>
+                    <span id="hud-hp-text" class="text-xs font-extrabold text-slate-900 tabular-nums w-9 text-right">100%</span>
+                </div>
+
+                <!-- คะแนนและตัวคูณ -->
+                <div class="flex items-center gap-2">
+                    <div class="px-3 py-1 rounded-xl bg-emerald-100 text-slate-950 border-2 border-slate-900 shadow-[0_3px_0_#0f172a] font-display font-extrabold text-xs sm:text-sm tabular-nums">
+                        คะแนน <span id="hud-score">0</span>
+                    </div>
+                    <span id="hud-mult" class="px-2 py-1 rounded-lg bg-slate-900 text-white font-display font-bold text-xs tabular-nums">
+                        x1.0
+                    </span>
+                    <button onclick="restartGame()" class="btn-3d btn-3d-slate px-2.5 py-1 text-xs" title="เริ่มด่าน 1 ใหม่">
+                        ↻ รีเซ็ต
+                    </button>
+                </div>
+            </div>
+
+            <!-- แถบแสดงป้ายโบนัสที่กำลังทำงาน + สถานะการหมอบเกาะโต๊ะ -->
+            <div class="min-h-[30px] flex flex-wrap items-center justify-between gap-2 px-1">
+                <div id="hud-active-bonuses" class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold text-slate-600">เก็บไอเทมระหว่างทางเพื่อรับโบนัส HP, ตัวคูณคะแนน, ความเร็ว และเกราะกันอันตราย</span>
+                </div>
+                <div id="hud-cover-status" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-400">
+                    ยืนพร้อมเคลื่อนไหว
+                </div>
+            </div>
+
+            <!-- กรอบแคนวาส 3D-Shaded -->
+            <div class="canvas-frame-3d relative w-full h-[340px] sm:h-[420px] lg:h-[460px]">
+                <canvas id="game-canvas" class="w-full h-full block"></canvas>
+
+                <!-- แบนเนอร์แจ้งเปลี่ยนด่านแบบ 3D -->
+                <div id="stage-banner" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 opacity-0 -translate-y-3 transition-all duration-300 w-[92%] max-w-md">
+                    <div class="px-4 py-2.5 rounded-2xl bg-slate-950/92 text-white border-2 border-amber-400 shadow-[0_6px_0_rgba(15,23,42,0.85),0_12px_24px_rgba(0,0,0,0.45)] text-center">
+                        <div id="banner-kicker" class="text-[11px] font-extrabold tracking-wider uppercase text-amber-300">
+                            STAGE 1 / 10
+                        </div>
+                        <div id="banner-title" class="font-display text-sm sm:text-base font-extrabold text-white">
+                            สั่นเตือนเบื้องต้นและของตก
+                        </div>
+                        <div id="banner-tip" class="text-xs text-slate-200 mt-0.5">
+                            ขยับหลบของร่วงและเก็บไอเทมโบนัส
+                        </div>
+                    </div>
+                </div>
+
+                <!-- หน้าต่างคำถาม Pop-up ระหว่างเล่นเกม (แสดงทุกๆ 3 ด่านที่ผ่าน: หลังด่าน 3, 6, 9) -->
+                <div id="quiz-modal" class="hidden absolute inset-0 z-20 bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-3 overflow-y-auto">
+                    <div class="panel-3d w-full max-w-md p-3 sm:p-3.5 space-y-2 text-left max-h-[96%] overflow-y-auto shadow-[0_7px_0_#0f172a,0_14px_26px_rgba(0,0,0,0.5)]">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <span id="quiz-checkpoint-badge" class="px-2 py-0.5 rounded-md bg-amber-300 border-2 border-slate-900 text-slate-950 text-[11px] font-extrabold">
+                                ภารกิจความรู้ • ผ่านครบ 3 ด่าน
+                            </span>
+                            <span id="quiz-reward-badge" class="px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-700 text-emerald-950 text-[11px] font-bold">
+                                ตอบถูก +450 แต้ม & +8% HP
+                            </span>
+                        </div>
+
+                        <h3 id="quiz-question-text" class="font-display text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
+                            คำถามความรู้เรื่องแผ่นดินไหว
+                        </h3>
+
+                        <div id="quiz-options-list" class="space-y-1.5">
+                            <!-- ตัวเลือกคำตอบ 4 ข้อเติมด้วย JS -->
+                        </div>
+
+                        <div id="quiz-feedback-box" class="hidden rounded-xl border-2 p-2.5 text-xs space-y-1.5">
+                            <div id="quiz-feedback-title" class="font-display font-extrabold"></div>
+                            <p id="quiz-feedback-explain" class="text-slate-800 leading-snug"></p>
+                            <div class="pt-0.5 flex justify-end">
+                                <button id="btn-resume-quiz" type="button" onclick="window.resumeFromQuiz && window.resumeFromQuiz()" class="btn-3d btn-3d-primary px-3.5 py-1.5 text-xs">
+                                    เล่นต่อจากด่านเดิม ▶
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ปุ่มควบคุมบนหน้าจอสำหรับมือถือ / แท็บเล็ต / เมาส์ -->
+            <div class="grid grid-cols-4 gap-2 sm:gap-3 pt-1">
+                <button id="ctrl-left" class="btn-3d btn-3d-slate py-3 sm:py-3.5 text-sm sm:text-base flex items-center justify-center gap-1.5">
+                    <span>◄</span>
+                    <span>ซ้าย</span>
+                </button>
+                <button id="ctrl-right" class="btn-3d btn-3d-slate py-3 sm:py-3.5 text-sm sm:text-base flex items-center justify-center gap-1.5">
+                    <span>ขวา</span>
+                    <span>►</span>
+                </button>
+                <button id="ctrl-jump" class="btn-3d btn-3d-amber py-3 sm:py-3.5 text-sm sm:text-base flex items-center justify-center gap-1.5">
+                    <span>▲</span>
+                    <span>กระโดด</span>
+                </button>
+                <button id="ctrl-duck" class="btn-3d btn-3d-rose py-3 sm:py-3.5 text-sm sm:text-base flex items-center justify-center gap-1.5">
+                    <span>▼</span>
+                    <span>หมอบ/เกาะ</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- หน้า 3: สรุปผลจบเกม & ตารางคะแนนในห้องเรียน                  -->
+        <!-- ========================================================= -->
+        <section id="view-board" class="hidden space-y-4">
+            <!-- กล่องสรุปผลรอบล่าสุด (จะแสดงเมื่อจบเกมหรือแพ้) -->
+            <div id="result-summary-box" class="hidden panel-3d p-4 sm:p-5 border-2 border-slate-900">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div class="space-y-1">
+                        <span id="result-badge" class="inline-block px-3 py-0.5 rounded-full text-xs font-extrabold border border-slate-900 bg-emerald-300 text-slate-950">
+                            อพยพสำเร็จครบ 10 ด่าน!
+                        </span>
+                        <h2 id="result-headline" class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
+                            ยอดเยี่ยม! เอาชีวิตรอดผ่านทั้ง 10 สถานการณ์แผ่นดินไหว
+                        </h2>
+                        <p id="result-detail" class="text-xs sm:text-sm text-slate-700">
+                            คะแนนรวมของคุณถูกบันทึกลงในตารางคะแนนห้องเรียนแล้ว
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="px-4 py-2 rounded-xl bg-amber-100 border-2 border-slate-900 shadow-[0_3px_0_#0f172a] text-center">
+                            <div class="text-[11px] font-bold text-slate-600">คะแนนสุทธิ</div>
+                            <div id="result-final-score" class="font-display text-xl sm:text-2xl font-extrabold text-slate-950 tabular-nums">0</div>
+                        </div>
+                        <div class="px-4 py-2 rounded-xl bg-sky-100 border-2 border-slate-900 shadow-[0_3px_0_#0f172a] text-center">
+                            <div class="text-[11px] font-bold text-slate-600">ด่านที่ผ่าน</div>
+                            <div id="result-stages-cleared" class="font-display text-xl sm:text-2xl font-extrabold text-slate-950 tabular-nums">10/10</div>
+                        </div>
+                        <button onclick="startGame()" class="btn-3d btn-3d-primary px-4 py-2.5 text-sm">
+                            เล่นอีกครั้ง ▶
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ตารางคะแนน + ฟอร์มเพิ่มคะแนนเพื่อนในห้อง -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <!-- ตารางอันดับ -->
+                <div class="lg:col-span-7 panel-3d p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="font-display text-lg sm:text-xl font-extrabold text-slate-900">
+                                ตารางคะแนนผู้รอดชีวิตในห้องเรียน
+                            </h3>
+                            <p class="text-xs text-slate-600">
+                                เรียงตามคะแนนสูงสุด สามารถเพิ่มคะแนนเพื่อนที่เล่นบนเครื่องอื่นได้ทันที
+                            </p>
+                        </div>
+                        <button onclick="resetLeaderboardDefault()" class="btn-3d btn-3d-slate px-2.5 py-1 text-xs">
+                            รีเซ็ตตัวอย่าง
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto rounded-xl border-2 border-slate-900 bg-white">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-900 text-amber-300 font-display">
+                                    <th class="py-2.5 px-3 w-14 text-center">#</th>
+                                    <th class="py-2.5 px-3">ชื่อผู้เล่น</th>
+                                    <th class="py-2.5 px-3 text-center">ด่าน</th>
+                                    <th class="py-2.5 px-3 text-right">คะแนน</th>
+                                    <th class="py-2.5 px-2 w-10 text-center">ลบ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leaderboard-body" class="divide-y divide-slate-200 font-semibold text-slate-800">
+                                <!-- เติมด้วย JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ฟอร์มบันทึกคะแนนเพื่อนด้วยตนเอง -->
+                <div class="lg:col-span-5 panel-3d p-4 sm:p-5 flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-display text-lg font-extrabold text-slate-900 mb-1">
+                            เพิ่มคะแนนเพื่อนในห้องเรียน
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-600 mb-4">
+                            ใช้สำหรับกรอกคะแนนของเพื่อนที่เล่นบนมือถือหรือเครื่องอื่น เพื่อรวมคะแนนโชว์บนจอหน้าชั้นเรียน
+                        </p>
+
+                        <form id="manual-score-form" onsubmit="addManualScore(event)" class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-800 mb-1">ชื่อเพื่อน / กลุ่ม</label>
+                                <input id="manual-name" type="text" required maxlength="18" placeholder="เช่น มีนา / กลุ่ม 2"
+                                    class="w-full px-3.5 py-2 rounded-xl border-2 border-slate-900 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-extrabold text-slate-800 mb-1">ด่านที่ไปถึง (1–10)</label>
+                                    <input id="manual-stage" type="number" min="1" max="10" value="10" required
+                                        class="w-full px-3.5 py-2 rounded-xl border-2 border-slate-900 bg-white text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-400">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-extrabold text-slate-800 mb-1">คะแนนที่ได้</label>
+                                    <input id="manual-score" type="number" min="0" max="999999" step="10" placeholder="เช่น 2450" required
+                                        class="w-full px-3.5 py-2 rounded-xl border-2 border-slate-900 bg-white text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-400">
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-3d btn-3d-amber w-full py-2.5 text-sm">
+                                + บันทึกลงตารางคะแนน
+                            </button>
+                        </form>
+                    </div>
+
+                    <div id="board-toast" class="mt-3 text-xs font-bold text-emerald-800 bg-emerald-100 border border-emerald-700 rounded-lg px-3 py-2 hidden">
+                        บันทึกคะแนนเรียบร้อยแล้ว
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ส่วนท้าย (ซ่อนตอนอยู่หน้าประตูเข้าเกม) -->
+    <footer id="app-footer" class="hidden w-full max-w-6xl mx-auto px-3 sm:px-6 py-2.5"></footer>
+
+    <script>
+        /* =====================================================================
+         * 0. ประกาศตัวแปรหลักและฟังก์ชันนำทางให้พร้อมใช้งานทันทีบน window
+         * ===================================================================== */
+        let currentSlideIndex = 0;
+        let slideAutoplayTimer = null;
+        let faultStressLevel = 35;
+        let selectedMagnitude = 5.5;
+        const drillChecklist = { drop: false, cover: false, hold: false };
+
+        function syncPlayerNameFromGate(val) {
+            const briefInput = document.getElementById('player-name-input');
+            if (briefInput) briefInput.value = val;
+        }
+        window.syncPlayerNameFromGate = syncPlayerNameFromGate;
+
+        function syncPlayerNameFromBrief(val) {
+            const gateInput = document.getElementById('gate-player-name-input');
+            if (gateInput) gateInput.value = val;
+        }
+        window.syncPlayerNameFromBrief = syncPlayerNameFromBrief;
+
+        function enterGameBrief() {
+            if (typeof SoundFX !== 'undefined') SoundFX.click();
+            const gateInput = document.getElementById('gate-player-name-input');
+            syncPlayerNameFromGate(gateInput ? gateInput.value : '');
+            switchView('brief');
+        }
+        window.enterGameBrief = enterGameBrief;
+
+        function openSlideDeck() {
+            if (typeof SoundFX !== 'undefined') SoundFX.click();
+            const gateInput = document.getElementById('gate-player-name-input');
+            syncPlayerNameFromGate(gateInput ? gateInput.value : '');
+            currentSlideIndex = 0;
+            switchView('slides');
+        }
+        window.openSlideDeck = openSlideDeck;
+
+        function switchView(viewName) {
+            const gateEl = document.getElementById('view-gate');
+            const slidesEl = document.getElementById('view-slides');
+            const briefEl = document.getElementById('view-brief');
+            const gameEl = document.getElementById('view-game');
+            const boardEl = document.getElementById('view-board');
+            const headerEl = document.getElementById('app-header');
+            const footerEl = document.getElementById('app-footer');
+
+            [gateEl, slidesEl, briefEl, gameEl, boardEl].forEach(el => {
+                if (el) el.classList.add('hidden');
+            });
+
+            if (viewName !== 'game' && typeof gameState !== 'undefined') {
+                gameState.running = false;
+            }
+            if (viewName !== 'slides' && typeof stopSlideAutoplay === 'function') {
+                stopSlideAutoplay();
+            }
+
+            if (viewName === 'gate') {
+                if (headerEl) headerEl.classList.add('hidden');
+                if (footerEl) footerEl.classList.add('hidden');
+                if (gateEl) gateEl.classList.remove('hidden');
+            } else {
+                if (headerEl) headerEl.classList.remove('hidden');
+                if (footerEl) footerEl.classList.remove('hidden');
+            }
+
+            if (viewName === 'slides') {
+                if (slidesEl) slidesEl.classList.remove('hidden');
+                if (typeof renderSlide === 'function') renderSlide();
+            } else if (viewName === 'brief') {
+                if (briefEl) briefEl.classList.remove('hidden');
+            } else if (viewName === 'game') {
+                if (gameEl) gameEl.classList.remove('hidden');
+                if (typeof resizeCanvas === 'function') resizeCanvas();
+            } else if (viewName === 'board') {
+                if (boardEl) boardEl.classList.remove('hidden');
+                if (typeof renderLeaderboard === 'function') renderLeaderboard();
+            }
+        }
+        window.switchView = switchView;
+
+        /* =====================================================================
+         * 1. ระบบเสียงสังเคราะห์ Web Audio API (ไม่ต้องพึ่งไฟล์เสียงภายนอก)
+         * ===================================================================== */
+        const SoundFX = (() => {
+            let ctx = null;
+            let enabled = true;
+
+            function ensureCtx() {
+                if (!enabled) return null;
+                if (!ctx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) {
+                        ctx = new AudioContextClass();
+                    }
+                }
+                if (ctx && ctx.state === 'suspended') {
+                    ctx.resume().catch(() => {});
+                }
+                return ctx;
+            }
+
+            function playTone(freq, endFreq, duration, type = 'sine', gainVal = 0.12) {
+                const audioCtx = ensureCtx();
+                if (!audioCtx) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (endFreq !== null) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + duration);
+                    }
+                    gain.gain.setValueAtTime(gainVal, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (_) {}
+            }
+
+            return {
+                setEnabled(val) { enabled = val; },
+                isEnabled() { return enabled; },
+                click() { playTone(480, 720, 0.08, 'sine', 0.1); },
+                jump() { playTone(240, 520, 0.14, 'triangle', 0.12); },
+                bonus() {
+                    playTone(520, 780, 0.11, 'sine', 0.13);
+                    setTimeout(() => playTone(780, 1040, 0.14, 'triangle', 0.12), 70);
+                },
+                hit() { playTone(170, 58, 0.22, 'sawtooth', 0.14); },
+                stageUp() {
+                    playTone(440, 554, 0.12, 'triangle', 0.11);
+                    setTimeout(() => playTone(659, 880, 0.18, 'triangle', 0.12), 90);
+                },
+                win() {
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((n, idx) => {
+                        setTimeout(() => playTone(n, n * 1.02, 0.2, 'triangle', 0.13), idx * 110);
+                    });
+                },
+                lose() {
+                    playTone(320, 180, 0.22, 'sawtooth', 0.12);
+                    setTimeout(() => playTone(180, 95, 0.32, 'sawtooth', 0.12), 180);
+                }
+            };
+        })();
+
+        function toggleSound() {
+            const next = !SoundFX.isEnabled();
+            SoundFX.setEnabled(next);
+            document.getElementById('sound-icon').textContent = next ? '🔊' : '🔇';
+            document.getElementById('sound-label').textContent = next ? 'เสียงเปิด' : 'ปิดเสียง';
+            if (next) SoundFX.bonus();
+        }
+
+        /* =====================================================================
+         * 2. ข้อมูลด่านทั้ง 10 ด่าน (รวม 80 วินาที)
+         * ===================================================================== */
+        const STAGES = [
+            {
+                id: 1,
+                name: 'สั่นเตือนเบื้องต้นและของตก',
+                tip: 'เริ่มมีแรงสั่นสะเทือนแรก ขยับหลบของตกและเก็บไอเทมโบนัส',
+                duration: 8.0,
+                shake: 2.2,
+                fallInterval: 1.15,
+                bonusInterval: 2.8,
+                hurdleInterval: 0,
+                fissureActive: false,
+                smokeActive: false,
+                exitOpen: false
+            },
+            {
+                id: 2,
+                name: 'แผ่นดินไหวรุนแรงใต้โต๊ะ',
+                tip: 'อาคารโยกแรง! มุดใต้โต๊ะแล้วกด หมอบ/เกาะ เพื่อรับตัวคูณ x2 และกันของตก',
+                duration: 8.0,
+                shake: 6.8,
+                fallInterval: 0.72,
+                bonusInterval: 3.1,
+                hurdleInterval: 0,
+                fissureActive: false,
+                smokeActive: false,
+                exitOpen: false
+            },
+            {
+                id: 3,
+                name: 'ของหล่นหนาแน่นและตู้โยก',
+                tip: 'ระวังสิ่งของร่วงถี่ขึ้น สลับหมอบใต้โต๊ะและเก็บชุดปฐมพยาบาล/ไอเทมเสริม',
+                duration: 8.0,
+                shake: 5.5,
+                fallInterval: 0.58,
+                bonusInterval: 2.5,
+                hurdleInterval: 2.6,
+                fissureActive: false,
+                smokeActive: false,
+                exitOpen: false
+            },
+            {
+                id: 4,
+                name: 'กระจกร้าวและสิ่งกีดขวางบนพื้น',
+                tip: 'กระโดดข้ามสิ่งกีดขวางบนพื้นและหลบเศษวัสดุที่ร่วงลงมา',
+                duration: 8.0,
+                shake: 4.8,
+                fallInterval: 0.68,
+                bonusInterval: 2.6,
+                hurdleInterval: 1.95,
+                fissureActive: false,
+                smokeActive: false,
+                exitOpen: false
+            },
+            {
+                id: 5,
+                name: 'อาฟเตอร์ช็อกระลอกแรก',
+                tip: 'คลื่นอาฟเตอร์ช็อกซ้ำ! จับจังหวะกระโดดและมุดใต้โต๊ะเมื่อแรงสั่นพุ่ง',
+                duration: 8.0,
+                shake: 6.2,
+                fallInterval: 0.64,
+                bonusInterval: 2.4,
+                hurdleInterval: 2.1,
+                fissureActive: false,
+                smokeActive: false,
+                exitOpen: false
+            },
+            {
+                id: 6,
+                name: 'พื้นทรุดและรอยแยกแนวรอยเลื่อน',
+                tip: 'พื้นเริ่มมีรอยแยกและโซนอันตราย กระโดดข้ามให้พ้นและเก็บโบนัสเพิ่มพลัง',
+                duration: 8.0,
+                shake: 5.8,
+                fallInterval: 0.75,
+                bonusInterval: 2.5,
+                hurdleInterval: 2.2,
+                fissureActive: true,
+                smokeActive: false,
+                exitOpen: false
+            },
+            {
+                id: 7,
+                name: 'ฝุ่นควันและเศษซากสูงขึ้น',
+                tip: 'ทัศนวิสัยมีฝุ่นควัน ระวังสิ่งกีดขวางที่สูงขึ้นและเก็บไฟฉาย/นกหวีดโบนัส',
+                duration: 8.0,
+                shake: 5.2,
+                fallInterval: 0.62,
+                bonusInterval: 2.3,
+                hurdleInterval: 1.85,
+                fissureActive: true,
+                smokeActive: true,
+                exitOpen: false
+            },
+            {
+                id: 8,
+                name: 'อาฟเตอร์ช็อกรุนแรงซ้ำ',
+                tip: 'แรงสั่นกลับมาหนักอีกครั้ง หมอบเกาะโต๊ะเมื่อจวนตัวหรือกระโดดหลบสิ่งกีดขวาง',
+                duration: 8.0,
+                shake: 7.4,
+                fallInterval: 0.54,
+                bonusInterval: 2.4,
+                hurdleInterval: 2.0,
+                fissureActive: false,
+                smokeActive: true,
+                exitOpen: false
+            },
+            {
+                id: 9,
+                name: 'เส้นทางอพยพฝ่าสิ่งกีดขวาง',
+                tip: 'มุ่งหน้าไปทางขวา ฝ่าสิ่งกีดขวางและเศษของตกเพื่อเตรียมเข้าสู่ประตู EXIT',
+                duration: 8.0,
+                shake: 4.5,
+                fallInterval: 0.66,
+                bonusInterval: 2.2,
+                hurdleInterval: 1.75,
+                fissureActive: true,
+                smokeActive: false,
+                exitOpen: false
+            },
+            {
+                id: 10,
+                name: 'วิ่งฝ่าสู่ประตูทางออก EXIT',
+                tip: 'ประตู EXIT เปิดแล้ว! วิ่งไปทางขวาให้ถึงประตูสีเขียวเพื่อรับโบนัสอพยพสำเร็จ!',
+                duration: 8.0,
+                shake: 3.6,
+                fallInterval: 0.78,
+                bonusInterval: 2.0,
+                hurdleInterval: 2.05,
+                fissureActive: false,
+                smokeActive: false,
+                exitOpen: true
+            }
+        ];
+
+        const TOTAL_DURATION = STAGES.reduce((acc, s) => acc + s.duration, 0); // 80.0 วินาที
+
+        /* =====================================================================
+         * 3. การจัดการหน้าจอ (Gate / Brief / Game / Board) และตารางคะแนน
+         * ===================================================================== */
+        const LEADERBOARD_KEY = 'quake_runner_10stage_board_v1';
+        const DEFAULT_SCORES = [
+            { id: 'seed-1', name: 'กานต์ (กลุ่ม 1)', stage: 10, score: 4850 },
+            { id: 'seed-2', name: 'พิมพ์ชนก', stage: 10, score: 4120 },
+            { id: 'seed-3', name: 'ธนากร', stage: 8, score: 2940 },
+            { id: 'seed-4', name: 'มายด์', stage: 6, score: 2180 }
+        ];
+
+        /* =====================================================================
+         * 3.5 ข้อมูลและลูกเล่นของสไลด์นำเสนอแผ่นดินไหว (6 สไลด์โต้ตอบ)
+         * ===================================================================== */
+        const PRESENTATION_SLIDES = [
+            {
+                topic: 'บทนำ & โครงสร้างแผ่นดินไหว',
+                render() {
+                    return `
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                            <div class="lg:col-span-7 space-y-3">
+                                <span class="inline-block px-3 py-1 rounded-full bg-sky-100 border-2 border-slate-900 text-sky-950 text-xs font-extrabold">
+                                    SLIDE 01 • ทำความรู้จักแผ่นดินไหว
+                                </span>
+                                <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 leading-snug">
+                                    แผ่นดินไหวเกิดขึ้นได้อย่างไร และพลังงานเดินทางแบบไหน?
+                                </h2>
+                                <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+                                    <strong>แผ่นดินไหว (Earthquake)</strong> คือการสั่นสะเทือนของพื้นดินที่เกิดจากการปลดปล่อยพลังงานสะสมใต้เปลือกโลกอย่างฉับพลัน แผ่ออกมาเป็นคลื่นไหวสะเทือนทุกทิศทาง
+                                </p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                                    <div class="card-3d p-3">
+                                        <div class="text-xs font-extrabold text-rose-700">ศูนย์เกิดแผ่นดินไหว (Focus)</div>
+                                        <div class="text-xs text-slate-700 mt-1">จุดกำเนิดการแตกหักของชั้นหินลึกลงไปใต้ผิวโลก</div>
+                                    </div>
+                                    <div class="card-3d p-3">
+                                        <div class="text-xs font-extrabold text-amber-700">จุดเหนือศูนย์เกิด (Epicenter)</div>
+                                        <div class="text-xs text-slate-700 mt-1">ตำแหน่งบนผิวโลกที่อยู่ตรงกับจุดกำเนิดและรับแรงสั่นหนักที่สุด</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="lg:col-span-5">
+                                <div class="rounded-2xl border-2 border-slate-900 bg-gradient-to-b from-sky-100 via-amber-50 to-amber-200 p-3 shadow-[0_5px_0_#0f172a]">
+                                    <svg viewBox="0 0 320 210" class="w-full h-auto">
+                                        <polygon points="10,72 310,72 290,196 30,196" fill="#7c5333" stroke="#0f172a" stroke-width="2.5"/>
+                                        <polygon points="10,72 310,72 285,48 35,48" fill="#86efac" stroke="#0f172a" stroke-width="2.5"/>
+                                        <line x1="160" y1="48" x2="145" y2="196" stroke="#fef08a" stroke-width="3" stroke-dasharray="6 4"/>
+                                        <circle cx="152" cy="138" r="26" fill="none" stroke="#f97316" stroke-width="2.5" stroke-dasharray="4 3"/>
+                                        <circle cx="152" cy="138" r="44" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="5 4"/>
+                                        <circle cx="152" cy="138" r="9" fill="#dc2626" stroke="#0f172a" stroke-width="2"/>
+                                        <circle cx="158" cy="60" r="7" fill="#facc15" stroke="#0f172a" stroke-width="2"/>
+                                        <text x="160" y="34" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">จุดเหนือศูนย์เกิด (Epicenter)</text>
+                                        <text x="228" y="143" text-anchor="middle" font-size="11.5" font-weight="800" fill="#ffffff" stroke="#0f172a" stroke-width="0.6">Focus (จุดกำเนิด)</text>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                topic: 'ลูกเล่น: จำลองแรงเค้นรอยเลื่อน',
+                render() {
+                    const isRupture = faultStressLevel >= 85;
+                    const shiftPx = Math.round((faultStressLevel / 100) * 26);
+                    const statusText = isRupture
+                        ? 'เกิดการปลดปล่อยพลังงาน! แผ่นเปลือกโลกเลื่อนตัวและสั่นสะเทือนรุนแรง'
+                        : faultStressLevel >= 50
+                            ? 'แรงเค้นสะสมสูง แนวหินเริ่มบิดตัวใกล้จุดแตกหัก'
+                            : 'แรงเค้นสะสมระดับต่ำ แผ่นเปลือกโลกยังยึดติดกันอยู่';
+                    return `
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                            <div class="lg:col-span-6 space-y-3">
+                                <span class="inline-block px-3 py-1 rounded-full bg-amber-200 border-2 border-slate-900 text-slate-950 text-xs font-extrabold">
+                                    SLIDE 02 • ทดลองเลื่อนแถบจำลองรอยเลื่อน
+                                </span>
+                                <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+                                    สาเหตุหลัก: แรงเค้นตามแนวรอยเลื่อนเปลือกโลก
+                                </h2>
+                                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                                    ลองลากแถบด้านล่างเพื่อเพิ่ม <strong>แรงเค้นสะสม (Tectonic Stress)</strong> เมื่อเกิน 85% แผ่นเปลือกโลกจะดีดตัวและเกิดคลื่นแผ่นดินไหวทันที
+                                </p>
+                                <div class="card-3d p-4 space-y-2.5">
+                                    <div class="flex justify-between text-xs font-extrabold">
+                                        <span>ระดับแรงเค้นสะสม</span>
+                                        <span class="${isRupture ? 'text-rose-600' : 'text-slate-900'}">${faultStressLevel}%</span>
+                                    </div>
+                                    <input type="range" min="0" max="100" value="${faultStressLevel}"
+                                        oninput="updateFaultStress(this.value)"
+                                        class="w-full accent-amber-500 cursor-pointer">
+                                    <div class="text-xs font-bold p-2 rounded-lg border ${isRupture ? 'bg-rose-100 border-rose-700 text-rose-950' : 'bg-slate-100 border-slate-400 text-slate-800'}">
+                                        ${statusText}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="lg:col-span-6">
+                                <div class="rounded-2xl border-2 border-slate-900 bg-slate-900 p-4 shadow-[0_5px_0_#0f172a] ${isRupture ? 'shake-demo' : ''}">
+                                    <svg viewBox="0 0 320 185" class="w-full h-auto">
+                                        <g transform="translate(0, ${-shiftPx * 0.45})">
+                                            <polygon points="14,44 154,44 142,165 14,165" fill="#b45309" stroke="#0f172a" stroke-width="2.5"/>
+                                            <rect x="44" y="20" width="44" height="24" rx="3" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>
+                                        </g>
+                                        <g transform="translate(0, ${shiftPx * 0.45})">
+                                            <polygon points="166,44 306,44 306,165 154,165" fill="#d97706" stroke="#0f172a" stroke-width="2.5"/>
+                                            <rect x="220" y="20" width="44" height="24" rx="3" fill="#34d399" stroke="#0f172a" stroke-width="2"/>
+                                        </g>
+                                        <line x1="160" y1="15" x2="148" y2="175" stroke="${isRupture ? '#f43f5e' : '#fde047'}" stroke-width="4"/>
+                                        <text x="160" y="176" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fef08a">
+                                            ${isRupture ? '⚡ รอยเลื่อนขยับตัวฉับพลัน! ⚡' : 'แนวรอยเลื่อน (Fault Line)'}
+                                        </text>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                topic: 'ลูกเล่น: เทียบขนาดแผ่นดินไหว',
+                render() {
+                    const presets = {
+                        3.5: {
+                            title: 'ขนาด 3.5 • สั่นสะเทือนระดับเบา',
+                            desc: 'รู้สึกได้เมื่ออยู่ในอาคาร โคมไฟแกว่งเล็กน้อย คล้ายรถบรรทุกหนักวิ่งผ่าน ยังไม่สร้างความเสียหายต่อโครงสร้าง',
+                            badge: 'ระดับเฝ้าระวัง',
+                            color: 'bg-emerald-200 text-emerald-950'
+                        },
+                        5.5: {
+                            title: 'ขนาด 5.5 • สั่นสะเทือนปานกลางถึงค่อนข้างแรง',
+                            desc: 'สิ่งของบนชั้นวางร่วงหล่น ผนังปูนฉาบอาจแตกร้าว ต้องรีบมุดใต้โต๊ะแข็งแรงและระวังของตกจากที่สูง',
+                            badge: 'ระดับอันตรายปานกลาง',
+                            color: 'bg-amber-200 text-amber-950'
+                        },
+                        7.2: {
+                            title: 'ขนาด 7.2 • แผ่นดินไหวรุนแรงมาก',
+                            desc: 'ยืนทรงตัวลำบาก อาคารที่ไม่แข็งแรงอาจเสียหายหนัก พื้นดินเกิดรอยแยกและมีอาฟเตอร์ช็อกตามมาหลายระลอก',
+                            badge: 'ระดับวิกฤต',
+                            color: 'bg-rose-200 text-rose-950'
+                        }
+                    };
+                    const active = presets[selectedMagnitude] || presets[5.5];
+                    return `
+                        <div class="space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <span class="inline-block px-3 py-1 rounded-full bg-rose-100 border-2 border-slate-900 text-rose-950 text-xs font-extrabold">
+                                        SLIDE 03 • คลิกเลือกขนาดเพื่อเทียบผลกระทบ
+                                    </span>
+                                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                                        มาตรวัดขนาดแผ่นดินไหวและความรุนแรง
+                                    </h2>
+                                </div>
+                                <div class="flex gap-2">
+                                    ${[3.5, 5.5, 7.2].map(m => `
+                                        <button onclick="selectSlideMagnitude(${m})"
+                                            class="btn-3d ${selectedMagnitude === m ? 'btn-3d-amber' : 'btn-3d-slate'} px-4 py-2 text-sm">
+                                            ขนาด ${m}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <div class="card-3d p-5 space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h3 class="font-display text-lg sm:text-xl font-extrabold text-slate-900">${active.title}</h3>
+                                    <span class="px-3 py-0.5 rounded-full border border-slate-900 text-xs font-extrabold ${active.color}">${active.badge}</span>
+                                </div>
+                                <p class="text-sm sm:text-base text-slate-700 leading-relaxed">${active.desc}</p>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                topic: 'ผลกระทบต่ออาคารและสิ่งแวดล้อม',
+                render() {
+                    return `
+                        <div class="space-y-4">
+                            <div>
+                                <span class="inline-block px-3 py-1 rounded-full bg-orange-100 border-2 border-slate-900 text-orange-950 text-xs font-extrabold">
+                                    SLIDE 04 • ผลกระทบที่ต้องระวัง
+                                </span>
+                                <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                                    อันตรายหลัก 3 ด้านระหว่างเกิดแผ่นดินไหว
+                                </h2>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                                <div class="card-3d p-4 space-y-2">
+                                    <div class="w-10 h-10 rounded-xl bg-amber-300 border-2 border-slate-900 flex items-center justify-center font-extrabold text-slate-950">01</div>
+                                    <h3 class="font-display font-bold text-base sm:text-lg text-slate-900">สิ่งของร่วงหล่นจากที่สูง</h3>
+                                    <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">โคมไฟ ฝ้าเพดาน หนังสือ และตู้ที่ไม่ยึดติดผนังคือสาเหตุอันดับต้นๆ ของการบาดเจ็บในห้องเรียน</p>
+                                </div>
+                                <div class="card-3d p-4 space-y-2">
+                                    <div class="w-10 h-10 rounded-xl bg-rose-400 border-2 border-slate-900 flex items-center justify-center font-extrabold text-white">02</div>
+                                    <h3 class="font-display font-bold text-base sm:text-lg text-slate-900">พื้นทรุดและโครงสร้างร้าว</h3>
+                                    <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">กระจกหน้าต่างแตก เศษปูนร่วงขวางทางเดิน และอาจเกิดรอยแยกบนพื้นดินหรือถนน</p>
+                                </div>
+                                <div class="card-3d p-4 space-y-2">
+                                    <div class="w-10 h-10 rounded-xl bg-sky-400 border-2 border-slate-900 flex items-center justify-center font-extrabold text-slate-950">03</div>
+                                    <h3 class="font-display font-bold text-base sm:text-lg text-slate-900">อัคคีภัยและอาฟเตอร์ช็อก</h3>
+                                    <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">สายไฟลัดวงจร ท่อแก๊สรั่ว และแรงสั่นตามหลัง (Aftershock) ที่เกิดขึ้นซ้ำหลังการสั่นหลัก</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                topic: 'ลูกเล่น: เช็กลิสต์ หมอบ-กำบัง-ยึดมั่น',
+                render() {
+                    const allChecked = drillChecklist.drop && drillChecklist.cover && drillChecklist.hold;
+                    const steps = [
+                        { key: 'drop', label: '1. หมอบ (DROP)', detail: 'ลดตัวลงคุกเข่ากับพื้นทันที เพื่อป้องกันการล้มกระแทกจากแรงสั่น' },
+                        { key: 'cover', label: '2. กำบัง (COVER)', detail: 'มุดเข้าใต้โต๊ะที่แข็งแรง ใช้แขนและมือปกป้องศีรษะและต้นคอ' },
+                        { key: 'hold', label: '3. ยึดมั่น (HOLD ON)', detail: 'จับขาโต๊ะให้แน่นและเคลื่อนที่ตามโต๊ะจนกว่าแรงสั่นสะเทือนจะสงบ' }
+                    ];
+                    return `
+                        <div class="space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <span class="inline-block px-3 py-1 rounded-full bg-emerald-200 border-2 border-slate-900 text-emerald-950 text-xs font-extrabold">
+                                        SLIDE 05 • กดติ๊กทีละขั้นตอนเพื่อซ้อมความพร้อม
+                                    </span>
+                                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                                        หลักการเอาชีวิตรอดสากล: หมอบ • กำบัง • ยึดมั่น
+                                    </h2>
+                                </div>
+                                <span class="px-3 py-1 rounded-xl border-2 border-slate-900 text-xs font-extrabold ${allChecked ? 'bg-emerald-300 text-slate-950' : 'bg-slate-100 text-slate-700'}">
+                                    ${allChecked ? '✓ ซ้อมครบ 3 ขั้นตอนแล้ว!' : 'คลิกการ์ดด้านล่างให้ครบ 3 ข้อ'}
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                                ${steps.map(st => {
+                                    const checked = drillChecklist[st.key];
+                                    return `
+                                        <button type="button" onclick="toggleDrillStep('${st.key}')"
+                                            class="card-3d p-4 text-left space-y-2 ${checked ? 'ring-4 ring-emerald-400 bg-emerald-50' : ''}">
+                                            <div class="flex items-center justify-between">
+                                                <span class="font-display font-extrabold text-base text-slate-900">${st.label}</span>
+                                                <span class="w-7 h-7 rounded-lg border-2 border-slate-900 flex items-center justify-center font-extrabold text-sm ${checked ? 'bg-emerald-500 text-white' : 'bg-white text-slate-400'}">
+                                                    ${checked ? '✓' : ''}
+                                                </span>
+                                            </div>
+                                            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${st.detail}</p>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+            {
+                topic: 'สรุปภารกิจก่อนลงสนามเกม 10 ด่าน',
+                render() {
+                    return `
+                        <div class="text-center max-w-2xl mx-auto space-y-4 py-2">
+                            <span class="inline-block px-3.5 py-1 rounded-full bg-amber-300 border-2 border-slate-900 text-slate-950 text-xs font-extrabold">
+                                SLIDE 06 • พร้อมทดสอบความรู้ในเกม 10 ด่าน
+                            </span>
+                            <h2 class="font-display text-2xl sm:text-4xl font-extrabold text-slate-900">
+                                นำความรู้ทั้งหมดไปใช้จริงใน QUAKE RUNNER!
+                            </h2>
+                            <p class="text-sm sm:text-base text-slate-700 leading-relaxed">
+                                ตลอดเวลา <strong>80 วินาที (10 ด่าน)</strong> คุณจะต้องหลบสิ่งของร่วง กระโดดข้ามรอยแยก มุดหมอบเกาะโต๊ะเพื่อรับตัวคูณ <strong>x2</strong> เก็บชุดปฐมพยาบาลและอุปกรณ์ฉุกเฉิน แล้วอพยพสู่ประตู <strong>EXIT</strong> ให้สำเร็จ
+                            </p>
+                            <div class="pt-2 flex flex-wrap justify-center gap-3">
+                                <button onclick="startGame()" class="btn-3d btn-3d-primary px-6 py-3.5 text-base sm:text-lg">
+                                    เริ่มเล่นเกม 10 ด่านทันที ▶
+                                </button>
+                                <button onclick="switchView('brief')" class="btn-3d btn-3d-slate px-5 py-3.5 text-sm sm:text-base">
+                                    ดูคู่มือปุ่มบังคับและโบนัส
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+        ];
+
+        function renderSlide() {
+            const slide = PRESENTATION_SLIDES[currentSlideIndex] || PRESENTATION_SLIDES[0];
+            const counterEl = document.getElementById('slide-counter-badge');
+            const topicEl = document.getElementById('slide-topic-pill');
+            const dotsEl = document.getElementById('slide-dots');
+            const areaEl = document.getElementById('slide-content-area');
+            const prevBtn = document.getElementById('btn-slide-prev');
+            const nextBtn = document.getElementById('btn-slide-next');
+
+            if (counterEl) counterEl.textContent = `สไลด์ ${currentSlideIndex + 1} / ${PRESENTATION_SLIDES.length}`;
+            if (topicEl) topicEl.textContent = slide.topic;
+
+            if (dotsEl) {
+                dotsEl.innerHTML = PRESENTATION_SLIDES.map((_, i) => `
+                    <button type="button" onclick="goToSlide(${i})"
+                        class="h-3 rounded-full border border-slate-900 transition-all ${i === currentSlideIndex ? 'w-7 bg-amber-400' : 'w-3 bg-slate-300 hover:bg-slate-400'}"
+                        title="สไลด์ ${i + 1}"></button>
+                `).join('');
+            }
+
+            if (areaEl) {
+                areaEl.classList.remove('slide-stage-anim');
+                void areaEl.offsetWidth;
+                areaEl.classList.add('slide-stage-anim');
+                areaEl.innerHTML = slide.render();
+            }
+
+            if (prevBtn) {
+                prevBtn.disabled = currentSlideIndex === 0;
+                prevBtn.style.opacity = currentSlideIndex === 0 ? '0.5' : '1';
+            }
+            if (nextBtn) {
+                nextBtn.innerHTML = currentSlideIndex === PRESENTATION_SLIDES.length - 1
+                    ? '<span>เริ่มเล่นเกม 10 ด่าน</span><span>▶</span>'
+                    : '<span>สไลด์ถัดไป</span><span>►</span>';
+            }
+        }
+        window.renderSlide = renderSlide;
+
+        function goToSlide(idx) {
+            SoundFX.click();
+            currentSlideIndex = Math.max(0, Math.min(PRESENTATION_SLIDES.length - 1, idx));
+            renderSlide();
+        }
+        window.goToSlide = goToSlide;
+
+        function nextSlide() {
+            if (currentSlideIndex < PRESENTATION_SLIDES.length - 1) {
+                SoundFX.click();
+                currentSlideIndex += 1;
+                renderSlide();
+            } else {
+                stopSlideAutoplay();
+                startGame();
+            }
+        }
+        window.nextSlide = nextSlide;
+
+        function prevSlide() {
+            if (currentSlideIndex > 0) {
+                SoundFX.click();
+                currentSlideIndex -= 1;
+                renderSlide();
+            }
+        }
+        window.prevSlide = prevSlide;
+
+        function updateFaultStress(val) {
+            faultStressLevel = Number(val);
+            if (faultStressLevel >= 85) SoundFX.hit();
+            renderSlide();
+        }
+        window.updateFaultStress = updateFaultStress;
+
+        function selectSlideMagnitude(mag) {
+            selectedMagnitude = mag;
+            SoundFX.click();
+            renderSlide();
+        }
+        window.selectSlideMagnitude = selectSlideMagnitude;
+
+        function toggleDrillStep(stepKey) {
+            drillChecklist[stepKey] = !drillChecklist[stepKey];
+            SoundFX.bonus();
+            renderSlide();
+        }
+        window.toggleDrillStep = toggleDrillStep;
+
+        function stopSlideAutoplay() {
+            if (slideAutoplayTimer) {
+                clearInterval(slideAutoplayTimer);
+                slideAutoplayTimer = null;
+            }
+            const btn = document.getElementById('btn-slide-auto');
+            if (btn) btn.textContent = '▶ เล่นอัตโนมัติ';
+        }
+        window.stopSlideAutoplay = stopSlideAutoplay;
+
+        function toggleSlideAutoplay() {
+            if (slideAutoplayTimer) {
+                stopSlideAutoplay();
+                return;
+            }
+            SoundFX.click();
+            const btn = document.getElementById('btn-slide-auto');
+            if (btn) btn.textContent = '⏸ หยุดอัตโนมัติ';
+            slideAutoplayTimer = setInterval(() => {
+                if (currentSlideIndex < PRESENTATION_SLIDES.length - 1) {
+                    currentSlideIndex += 1;
+                    renderSlide();
+                } else {
+                    stopSlideAutoplay();
+                }
+            }, 4500);
+        }
+        window.toggleSlideAutoplay = toggleSlideAutoplay;
+
+        // รองรับการปัดซ้าย-ขวาบนหน้าสไลด์สำหรับมือถือและแท็บเล็ต
+        let slideTouchStartX = 0;
+        const slideStageEl = document.getElementById('slide-stage-wrapper');
+        if (slideStageEl) {
+            slideStageEl.addEventListener('touchstart', (e) => {
+                slideTouchStartX = e.changedTouches[0].clientX;
+            }, { passive: true });
+            slideStageEl.addEventListener('touchend', (e) => {
+                const dx = e.changedTouches[0].clientX - slideTouchStartX;
+                if (Math.abs(dx) > 45) {
+                    if (dx < 0) nextSlide();
+                    else prevSlide();
+                }
+            }, { passive: true });
+        }
+
+        function getLeaderboard() {
+            try {
+                const raw = localStorage.getItem(LEADERBOARD_KEY);
+                if (!raw) {
+                    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(DEFAULT_SCORES));
+                    return [...DEFAULT_SCORES];
+                }
+                const parsed = JSON.parse(raw);
+                return Array.isArray(parsed) ? parsed : [...DEFAULT_SCORES];
+            } catch (_) {
+                return [...DEFAULT_SCORES];
+            }
+        }
+
+        function saveLeaderboard(list) {
+            try {
+                localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list));
+            } catch (_) {}
+        }
+
+        function recordScore(name, stageReached, scoreValue) {
+            const cleanName = (name || '').trim() || 'ผู้รอดชีวิต';
+            const list = getLeaderboard();
+            list.push({
+                id: 'run-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                name: cleanName,
+                stage: Math.max(1, Math.min(10, Number(stageReached) || 1)),
+                score: Math.max(0, Math.round(Number(scoreValue) || 0))
+            });
+            list.sort((a, b) => b.score - a.score);
+            saveLeaderboard(list.slice(0, 20));
+        }
+
+        function renderLeaderboard() {
+            const tbody = document.getElementById('leaderboard-body');
+            if (!tbody) return;
+            const list = getLeaderboard().sort((a, b) => b.score - a.score);
+
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500">ยังไม่มีข้อมูลคะแนนในตาราง</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map((item, idx) => {
+                const rankBadge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
+                const rowHighlight = idx === 0 ? 'bg-amber-50/90' : '';
+                return `
+                    <tr class="${rowHighlight} hover:bg-slate-50 transition-colors">
+                        <td class="py-2.5 px-3 text-center font-extrabold">${rankBadge}</td>
+                        <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(item.name)}</td>
+                        <td class="py-2.5 px-3 text-center">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-xs font-bold">
+                                ด่าน ${item.stage}/10
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3 text-right font-display font-extrabold text-emerald-700 tabular-nums">
+                            ${Number(item.score).toLocaleString('th-TH')}
+                        </td>
+                        <td class="py-2.5 px-2 text-center">
+                            <button onclick="deleteScore('${item.id}')" class="text-rose-600 hover:text-rose-800 font-bold text-xs px-1.5 py-0.5 rounded" title="ลบรายการ">✕</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        window.renderLeaderboard = renderLeaderboard;
+
+        function deleteScore(id) {
+            const updated = getLeaderboard().filter(item => item.id !== id);
+            saveLeaderboard(updated);
+            renderLeaderboard();
+        }
+        window.deleteScore = deleteScore;
+
+        function resetLeaderboardDefault() {
+            saveLeaderboard([...DEFAULT_SCORES]);
+            renderLeaderboard();
+            showBoardToast('รีเซ็ตตารางคะแนนตัวอย่างเรียบร้อยแล้ว');
+        }
+        window.resetLeaderboardDefault = resetLeaderboardDefault;
+
+        function addManualScore(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('manual-name');
+            const stageInput = document.getElementById('manual-stage');
+            const scoreInput = document.getElementById('manual-score');
+
+            recordScore(nameInput.value, stageInput.value, scoreInput.value);
+            nameInput.value = '';
+            scoreInput.value = '';
+            renderLeaderboard();
+            showBoardToast('เพิ่มคะแนนลงตารางห้องเรียนเรียบร้อยแล้ว');
+        }
+        window.addManualScore = addManualScore;
+
+        function showBoardToast(msg) {
+            const el = document.getElementById('board-toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        /* =====================================================================
+         * 4. ตัวแปรสถานะเกมและการควบคุม (Keyboard + Touch/Mouse)
+         * ===================================================================== */
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas ? canvas.getContext('2d') : null;
+
+        const inputState = {
+            left: false,
+            right: false,
+            jumpPressed: false,
+            duck: false
+        };
+
+        const gameState = {
+            running: false,
+            pausedForQuiz: false,
+            quizCheckpointsShown: {},
+            usedQuestionIndices: [],
+            currentQuiz: null,
+            quizAnswered: false,
+            playerName: 'ผู้รอดชีวิต',
+            elapsed: 0,
+            stageIndex: 0,
+            lastStageIndex: -1,
+            hp: 100,
+            maxHp: 100,
+            score: 0,
+            boostTimer: 0,
+            speedShieldTimer: 0,
+            invulnTimer: 0,
+            fallTimer: 0,
+            bonusTimer: 0,
+            hurdleTimer: 0,
+            desks: [
+                { xRatio: 0.17, wRatio: 0.14 },
+                { xRatio: 0.45, wRatio: 0.14 },
+                { xRatio: 0.72, wRatio: 0.14 }
+            ],
+            player: {
+                x: 110,
+                y: 0,
+                vx: 0,
+                vy: 0,
+                w: 34,
+                h: 58,
+                standingH: 58,
+                duckH: 32,
+                onGround: true,
+                underDesk: false,
+                crouchingUnderDesk: false,
+                facing: 1
+            },
+            fallingItems: [],
+            bonuses: [],
+            hurdles: [],
+            particles: [],
+            floatingTexts: [],
+            escapedExit: false
+        };
+
+        function resizeCanvas() {
+            if (!canvas || !ctx || !canvas.parentElement) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const width = Math.max(320, Math.floor(rect.width));
+            const height = Math.max(260, Math.floor(rect.height));
+
+            if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+                const prevW = canvas.width / dpr || width;
+                const xRatio = gameState.player.x / prevW;
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                gameState.player.x = Math.max(36, Math.min(width - 60, xRatio * width));
+            }
+        }
+        window.resizeCanvas = resizeCanvas;
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            if (!gameState.running) drawScene();
+        });
+
+        function getLogicalSize() {
+            if (!canvas) return { w: 800, h: 400, floorY: 312 };
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = (canvas.width / dpr) || 800;
+            const h = (canvas.height / dpr) || 400;
+            return {
+                w,
+                h,
+                floorY: Math.round(h * 0.78)
+            };
+        }
+
+        function startGame() {
+            const briefInput = document.getElementById('player-name-input');
+            const gateInput = document.getElementById('gate-player-name-input');
+            const nameVal = ((briefInput && briefInput.value) || (gateInput && gateInput.value) || '').trim();
+            gameState.playerName = nameVal || 'ผู้รอดชีวิต';
+            gameState.running = true;
+            gameState.pausedForQuiz = false;
+            gameState.quizCheckpointsShown = {};
+            gameState.usedQuestionIndices = [];
+            gameState.currentQuiz = null;
+            gameState.quizAnswered = false;
+            gameState.elapsed = 0;
+            gameState.stageIndex = 0;
+            gameState.lastStageIndex = -1;
+            gameState.hp = 100;
+            gameState.score = 0;
+            gameState.boostTimer = 0;
+            gameState.speedShieldTimer = 0;
+            gameState.invulnTimer = 0;
+            gameState.fallTimer = 0.45;
+            gameState.bonusTimer = 1.2;
+            gameState.hurdleTimer = 1.4;
+            gameState.fallingItems = [];
+            gameState.bonuses = [];
+            gameState.hurdles = [];
+            gameState.particles = [];
+            gameState.floatingTexts = [];
+            gameState.escapedExit = false;
+
+            const quizModal = document.getElementById('quiz-modal');
+            if (quizModal) quizModal.classList.add('hidden');
+
+            switchView('game');
+            resizeCanvas();
+
+            const { w, floorY } = getLogicalSize();
+            gameState.player.x = Math.max(48, w * 0.1);
+            gameState.player.y = floorY - gameState.player.standingH;
+            gameState.player.vx = 0;
+            gameState.player.vy = 0;
+            gameState.player.h = gameState.player.standingH;
+            gameState.player.onGround = true;
+            gameState.player.underDesk = false;
+            gameState.player.crouchingUnderDesk = false;
+            gameState.player.facing = 1;
+
+            triggerStageBanner(STAGES[0]);
+            syncHud();
+            SoundFX.stageUp();
+
+            lastFrameTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+        window.startGame = startGame;
+
+        function restartGame() {
+            startGame();
+        }
+        window.restartGame = restartGame;
+
+        function triggerStageBanner(stageObj) {
+            const banner = document.getElementById('stage-banner');
+            if (!banner) return;
+            document.getElementById('banner-kicker').textContent = `STAGE ${stageObj.id} / 10 • ${stageObj.duration.toFixed(0)} วินาที`;
+            document.getElementById('banner-title').textContent = `ด่านที่ ${stageObj.id}: ${stageObj.name}`;
+            document.getElementById('banner-tip').textContent = stageObj.tip;
+
+            banner.classList.remove('opacity-0', '-translate-y-3');
+            banner.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(window.__stageBannerTimer);
+            window.__stageBannerTimer = setTimeout(() => {
+                banner.classList.remove('opacity-100', 'translate-y-0');
+                banner.classList.add('opacity-0', '-translate-y-3');
+            }, 2400);
+        }
+
+        function setBtnActive(id, active) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (active) el.classList.add('is-active');
+            else el.classList.remove('is-active');
+        }
+        window.setBtnActive = setBtnActive;
+
+        function bindControlButton(id, onDown, onUp) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const startFn = (ev) => {
+                ev.preventDefault();
+                el.classList.add('is-active');
+                onDown();
+            };
+            const endFn = (ev) => {
+                ev.preventDefault();
+                el.classList.remove('is-active');
+                if (onUp) onUp();
+            };
+            el.addEventListener('mousedown', startFn);
+            el.addEventListener('mouseup', endFn);
+            el.addEventListener('mouseleave', endFn);
+            el.addEventListener('touchstart', startFn, { passive: false });
+            el.addEventListener('touchend', endFn, { passive: false });
+            el.addEventListener('touchcancel', endFn, { passive: false });
+        }
+
+        bindControlButton('ctrl-left', () => { inputState.left = true; }, () => { inputState.left = false; });
+        bindControlButton('ctrl-right', () => { inputState.right = true; }, () => { inputState.right = false; });
+        bindControlButton('ctrl-jump', () => { inputState.jumpPressed = true; }, null);
+        bindControlButton('ctrl-duck', () => { inputState.duck = true; }, () => { inputState.duck = false; });
+
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', ' '].includes(e.key)) {
+                if (gameState.running && !gameState.pausedForQuiz) e.preventDefault();
+            }
+            if (gameState.pausedForQuiz) return;
+            const k = e.key.toLowerCase();
+            if (k === 'arrowleft' || k === 'a') {
+                inputState.left = true;
+                setBtnActive('ctrl-left', true);
+            }
+            if (k === 'arrowright' || k === 'd') {
+                inputState.right = true;
+                setBtnActive('ctrl-right', true);
+            }
+            if (k === 'arrowup' || k === 'w' || e.code === 'Space') {
+                if (!e.repeat) inputState.jumpPressed = true;
+                setBtnActive('ctrl-jump', true);
+            }
+            if (k === 'arrowdown' || k === 's' || k === 'shift') {
+                inputState.duck = true;
+                setBtnActive('ctrl-duck', true);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const k = e.key.toLowerCase();
+            if (k === 'arrowleft' || k === 'a') {
+                inputState.left = false;
+                setBtnActive('ctrl-left', false);
+            }
+            if (k === 'arrowright' || k === 'd') {
+                inputState.right = false;
+                setBtnActive('ctrl-right', false);
+            }
+            if (k === 'arrowup' || k === 'w' || e.code === 'Space') {
+                setBtnActive('ctrl-jump', false);
+            }
+            if (k === 'arrowdown' || k === 's' || k === 'shift') {
+                inputState.duck = false;
+                setBtnActive('ctrl-duck', false);
+            }
+        });
+
+        /* =====================================================================
+         * 5.5 คลังคำถามความรู้เรื่องแผ่นดินไหว & ระบบ Pop-up ทุกๆ 3 ด่าน
+         * ===================================================================== */
+        const EARTHQUAKE_QUIZ_BANK = [
+            {
+                q: 'สาเหตุหลักที่ทำให้เกิดแผ่นดินไหวตามธรรมชาติคือข้อใด?',
+                options: [
+                    'การเคลื่อนที่และปลดปล่อยพลังงานสะสมตามแนวรอยเลื่อนของแผ่นเปลือกโลก',
+                    'การเปลี่ยนแปลงของกระแสลมมรสุมและอุณหภูมิน้ำทะเล',
+                    'การขึ้นลงของน้ำทะเลจากแรงดึงดูดของดวงจันทร์',
+                    'การกัดเซาะของน้ำฝนบนชั้นหินปูนผิวดิน'
+                ],
+                correct: 0,
+                explain: 'แผ่นดินไหวส่วนใหญ่เกิดจากแผ่นเปลือกโลกชน เฉือน หรือแยกตัวตามแนวรอยเลื่อน ทำให้พลังงานที่สะสมไว้ถูกปลดปล่อยออกมาอย่างฉับพลัน'
+            },
+            {
+                q: 'ตำแหน่งลึกลงไปใต้ผิวโลกที่เป็นจุดเริ่มต้นของการแตกหักของชั้นหินเรียกว่าอะไร?',
+                options: [
+                    'จุดเหนือศูนย์เกิดแผ่นดินไหว (Epicenter)',
+                    'ศูนย์เกิดแผ่นดินไหว (Focus หรือ Hypocenter)',
+                    'แนวสันเขากลางมหาสมุทร',
+                    'ปล่องภูเขาไฟหลัก'
+                ],
+                correct: 1,
+                explain: 'ศูนย์เกิดแผ่นดินไหว (Focus) คือจุดกำเนิดใต้ดิน ส่วนจุดที่อยู่บนผิวโลกตรงกับจุดกำเนิดเรียกว่า จุดเหนือศูนย์เกิด (Epicenter)'
+            },
+            {
+                q: 'ขณะเกิดแผ่นดินไหวรุนแรงและคุณอยู่ในห้องเรียน สิ่งแรกที่ควรทำคือข้อใด?',
+                options: [
+                    'รีบวิ่งกรูกันลงบันไดหรือใช้ลิฟต์ทันที',
+                    'ยืนชิดหน้าต่างกระจกเพื่อดูสถานการณ์ภายนอก',
+                    'หมอบลง มุดเข้าใต้โต๊ะที่แข็งแรง ปกป้องศีรษะและคอ แล้วเกาะขาโต๊ะไว้',
+                    'ยืนกอดอกอยู่กลางห้องโดยไม่ต้องหาที่กำบัง'
+                ],
+                correct: 2,
+                explain: 'หลักสากลคือ หมอบ–กำบัง–ยึดมั่น (Drop, Cover, Hold On) เพื่อป้องกันสิ่งของและฝ้าเพดานร่วงใส่ศีรษะระหว่างแรงสั่น'
+            },
+            {
+                q: 'เหตุใดจึงไม่ควรใช้ลิฟต์ในการอพยพขณะเกิดแผ่นดินไหว?',
+                options: [
+                    'ลิฟต์เคลื่อนที่ช้ากว่าการเดินขึ้นลงบันไดเสมอ',
+                    'อาจเกิดไฟฟ้าดับหรือรางลิฟต์บิดเบี้ยว ทำให้ติดค้างอยู่ภายใน',
+                    'เสียงสัญญาณเตือนภัยในลิฟต์ดังเกินไป',
+                    'ประตูหนีไฟจะล็อกอัตโนมัติเมื่อมีคนกดลิฟต์'
+                ],
+                correct: 1,
+                explain: 'แรงสั่นสะเทือนอาจทำให้ระบบไฟฟ้าขัดข้องหรือปล่องลิฟต์เสียหายจนผู้โดยสารติดอยู่ภายใน จึงควรใช้บันไดเมื่อแรงสั่นสงบแล้ว'
+            },
+            {
+                q: 'คลื่นสั่นสะเทือนขนาดย่อมที่เกิดขึ้นตามหลังแผ่นดินไหวหลักเรียกว่าอะไร?',
+                options: [
+                    'โฟร์ช็อก (Foreshock)',
+                    'อาฟเตอร์ช็อก (Aftershock)',
+                    'สึนามิ (Tsunami)',
+                    'พายุหมุนเขตร้อน'
+                ],
+                correct: 1,
+                explain: 'อาฟเตอร์ช็อก (Aftershock) คือแผ่นดินไหวตามหลังที่เกิดจากการปรับตัวของเปลือกโลกบริเวณรอยเลื่อนเดิม จึงต้องระมัดระวังต่อเนื่อง'
+            },
+            {
+                q: 'หากอยู่ในพื้นที่โล่งแจ้งนอกอาคารขณะเกิดแผ่นดินไหว ควรปฏิบัติตัวอย่างไร?',
+                options: [
+                    'เข้าไปหลบใต้เสาไฟฟ้าหรือป้ายโฆษณาขนาดใหญ่',
+                    'วิ่งเข้าไปหลบใต้ชายคาตึกสูงที่อยู่ใกล้ที่สุด',
+                    'อยู่ห่างจากอาคาร เสาไฟฟ้า ต้นไม้ใหญ่ และกระจก ให้อยู่ในที่โล่งจนกว่าจะหยุดสั่น',
+                    'นอนราบชิดกำแพงรั้วปูนสูง'
+                ],
+                correct: 2,
+                explain: 'พื้นที่โล่งแจ้งที่ห่างจากสิ่งปลูกสร้าง เสาไฟฟ้า และกระจก จะช่วยลดความเสี่ยงจากสิ่งของร่วงหล่นหรือโครงสร้างพังทลาย'
+            },
+            {
+                q: 'อุปกรณ์ใดในกระเป๋าฉุกเฉินที่ช่วยส่งสัญญาณขอความช่วยเหลือได้เมื่อติดอยู่ใต้ซากอาคาร?',
+                options: [
+                    'นกหวีดและไฟฉาย',
+                    'สมุดบันทึกและปากกา',
+                    'ร่มพับขนาดเล็ก',
+                    'แว่นตากันแดด'
+                ],
+                correct: 0,
+                explain: 'นกหวีดใช้ส่งเสียงขอความช่วยเหลือได้ไกลและประหยัดแรงกว่าการตะโกน ส่วนไฟฉายช่วยให้มองเห็นในที่มืดหรือมีฝุ่นควัน'
+            },
+            {
+                q: 'ผลกระทบใดที่มักเกิดควบคู่กับแผ่นดินไหวรุนแรงในเขตเมืองและชุมชน?',
+                options: [
+                    'สิ่งของร่วงหล่น กระจกแตก และเสี่ยงไฟฟ้าลัดวงจรหรืออัคคีภัย',
+                    'เกิดลูกเห็บตกหนักทั่วทั้งพื้นที่ทันที',
+                    'ระดับน้ำในแม่น้ำลดลงจนแห้งขอดภายในไม่กี่วินาที',
+                    'อากาศหนาวจัดจนเกิดน้ำค้างแข็ง'
+                ],
+                correct: 0,
+                explain: 'แรงสั่นทำให้เฟอร์นิเจอร์ล้ม กระจกแตก และอาจทำให้สายไฟหรือท่อแก๊สเสียหายจนเกิดเพลิงไหม้ตามมาได้'
+            },
+            {
+                q: 'เมื่อแรงสั่นสะเทือนหยุดลงแล้ว ขั้นตอนการอพยพออกจากอาคารที่ถูกต้องคือข้อใด?',
+                options: [
+                    'วิ่งเบียดกันออกจากประตูให้เร็วที่สุดโดยไม่มองทาง',
+                    'อพยพออกอย่างมีสติ ใช้บันได ระวังเศษกระจกและสายไฟขาด แล้วไปยังจุดรวมพล',
+                    'กลับขึ้นไปเก็บของมีค่าบนชั้นบนของอาคารก่อน',
+                    'จุดไฟแช็กเพื่อส่องทางเดินในอาคาร'
+                ],
+                correct: 1,
+                explain: 'หลังหยุดสั่นควรอพยพอย่างเป็นระเบียบทางบันไดไปยังพื้นที่โล่ง (จุดรวมพล) และหลีกเลี่ยงการใช้เปลวไฟเพราะอาจมีแก๊สรั่ว'
+            },
+            {
+                q: 'การหมอบเกาะโต๊ะแข็งแรงในเกม QUAKE RUNNER ช่วยผู้เล่นอย่างไร?',
+                options: [
+                    'หยุดเวลาการนับถอยหลังของด่านทั้งหมด',
+                    'ช่วยบังสิ่งของร่วงจากเพดานและเพิ่มตัวคูณคะแนนเป็น x2',
+                    'ทำให้กระโดดได้สูงขึ้น 3 เท่าทันที',
+                    'เปลี่ยนสิ่งกีดขวางบนพื้นให้กลายเป็นไอเทมเพิ่มพลัง'
+                ],
+                correct: 1,
+                explain: 'การมุดใต้โต๊ะและกดหมอบเกาะโต๊ะเป็นการจำลองหลัก Cover & Hold On ที่ช่วยป้องกันของตกใส่ศีรษะและมอบตัวคูณคะแนนพิเศษ'
+            }
+        ];
+
+        function pickNextQuizQuestion() {
+            let candidates = EARTHQUAKE_QUIZ_BANK.map((_, idx) => idx)
+                .filter(idx => !gameState.usedQuestionIndices.includes(idx));
+            if (candidates.length === 0) {
+                gameState.usedQuestionIndices = [];
+                candidates = EARTHQUAKE_QUIZ_BANK.map((_, idx) => idx);
+            }
+            const chosenIdx = candidates[Math.floor(Math.random() * candidates.length)];
+            gameState.usedQuestionIndices.push(chosenIdx);
+            return EARTHQUAKE_QUIZ_BANK[chosenIdx];
+        }
+
+        function triggerStageQuiz(clearedStagesCount) {
+            const modal = document.getElementById('quiz-modal');
+            if (!modal) return;
+
+            inputState.left = false;
+            inputState.right = false;
+            inputState.jumpPressed = false;
+            inputState.duck = false;
+            ['ctrl-left', 'ctrl-right', 'ctrl-jump', 'ctrl-duck'].forEach(id => setBtnActive(id, false));
+
+            const quizItem = pickNextQuizQuestion();
+            gameState.pausedForQuiz = true;
+            gameState.currentQuiz = quizItem;
+            gameState.quizAnswered = false;
+
+            const checkpointNum = Math.round(clearedStagesCount / 3);
+            document.getElementById('quiz-checkpoint-badge').textContent =
+                `ภารกิจความรู้ที่ ${checkpointNum}/3 • ผ่านครบ ${clearedStagesCount} ด่าน`;
+            document.getElementById('quiz-question-text').textContent = quizItem.q;
+
+            const feedbackBox = document.getElementById('quiz-feedback-box');
+            feedbackBox.classList.add('hidden');
+
+            const optionsEl = document.getElementById('quiz-options-list');
+            const choiceLabels = ['ก', 'ข', 'ค', 'ง'];
+            optionsEl.innerHTML = quizItem.options.map((optText, idx) => `
+                <button type="button" onclick="submitQuizAnswer(${idx})"
+                    class="quiz-opt-btn btn-3d btn-3d-slate w-full px-2.5 py-1.5 text-left text-xs flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-md bg-slate-900 text-amber-300 font-extrabold text-[11px] flex items-center justify-center shrink-0">
+                        ${choiceLabels[idx]}
+                    </span>
+                    <span class="font-semibold text-slate-900 leading-snug">${escapeHtml(optText)}</span>
+                </button>
+            `).join('');
+
+            modal.classList.remove('hidden');
+            try { SoundFX.stageUp(); } catch (_) {}
+        }
+
+        function submitQuizAnswer(selectedIdx) {
+            if (!gameState.pausedForQuiz || gameState.quizAnswered || !gameState.currentQuiz) return;
+            gameState.quizAnswered = true;
+
+            const quiz = gameState.currentQuiz;
+            const isCorrect = selectedIdx === quiz.correct;
+            const optionButtons = document.querySelectorAll('#quiz-options-list .quiz-opt-btn');
+
+            optionButtons.forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.classList.remove('btn-3d-slate');
+                if (idx === quiz.correct) {
+                    btn.classList.add('btn-3d-primary');
+                } else if (idx === selectedIdx && !isCorrect) {
+                    btn.classList.add('btn-3d-rose');
+                } else {
+                    btn.classList.add('btn-3d-slate');
+                    btn.style.opacity = '0.55';
+                }
+            });
+
+            const feedbackBox = document.getElementById('quiz-feedback-box');
+            const feedbackTitle = document.getElementById('quiz-feedback-title');
+            const feedbackExplain = document.getElementById('quiz-feedback-explain');
+
+            if (isCorrect) {
+                const earned = addScore(450);
+                gameState.hp = Math.min(gameState.maxHp, gameState.hp + 8);
+                try { SoundFX.bonus(); } catch (_) {}
+                feedbackBox.className = 'rounded-xl border-2 border-emerald-800 bg-emerald-50 p-2.5 text-xs space-y-1.5';
+                feedbackTitle.className = 'font-display font-extrabold text-emerald-900';
+                feedbackTitle.textContent = `✓ ตอบถูกต้อง! รับโบนัส +${earned.toLocaleString('th-TH')} แต้ม และฟื้นฟู +8% HP`;
+                spawnFloatingText(gameState.player.x + 16, gameState.player.y - 34, `ตอบถูก! +${earned} แต้ม`, '#34d399');
+            } else {
+                try { SoundFX.hit(); } catch (_) {}
+                feedbackBox.className = 'rounded-xl border-2 border-rose-800 bg-rose-50 p-2.5 text-xs space-y-1.5';
+                feedbackTitle.className = 'font-display font-extrabold text-rose-900';
+                feedbackTitle.textContent = '✕ ยังไม่ถูกต้อง (ไม่ได้รับคะแนนโบนัส)';
+            }
+
+            feedbackExplain.textContent = `เฉลย: ${quiz.explain}`;
+            feedbackBox.classList.remove('hidden');
+            try { syncHud(); } catch (_) {}
+        }
+        window.submitQuizAnswer = submitQuizAnswer;
+
+        function resumeFromQuiz() {
+            const modal = document.getElementById('quiz-modal');
+            if (modal) modal.classList.add('hidden');
+            gameState.pausedForQuiz = false;
+            gameState.running = true;
+            gameState.currentQuiz = null;
+            gameState.quizAnswered = false;
+            gameState.invulnTimer = Math.max(gameState.invulnTimer, 1.0);
+            try { SoundFX.click(); } catch (_) {}
+
+            const currentStageObj = STAGES[gameState.stageIndex];
+            if (currentStageObj) {
+                try { triggerStageBanner(currentStageObj); } catch (_) {}
+            }
+
+            lastFrameTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+        window.resumeFromQuiz = resumeFromQuiz;
+
+        /* =====================================================================
+         * 6. ตรรกะอัปเดตเกมแต่ละเฟรม (10 ด่าน, โบนัส, การชน, คะแนน)
+         * ===================================================================== */
+        let lastFrameTime = 0;
+
+        function gameLoop(now) {
+            if (!gameState.running || gameState.pausedForQuiz) return;
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+            lastFrameTime = now;
+
+            updateGame(dt);
+            drawScene();
+            syncHud();
+
+            if (gameState.running && !gameState.pausedForQuiz) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function getCurrentStageByElapsed(elapsed) {
+            let acc = 0;
+            for (let i = 0; i < STAGES.length; i++) {
+                acc += STAGES[i].duration;
+                if (elapsed < acc) {
+                    return { index: i, stage: STAGES[i] };
+                }
+            }
+            return { index: STAGES.length - 1, stage: STAGES[STAGES.length - 1] };
+        }
+
+        function getMultiplier() {
+            let mult = 1.0;
+            if (gameState.player.crouchingUnderDesk) mult += 1.0;
+            if (gameState.boostTimer > 0) mult += 0.5;
+            return mult;
+        }
+
+        function addScore(basePoints) {
+            const mult = getMultiplier();
+            const earned = Math.round(basePoints * mult);
+            gameState.score += earned;
+            return earned;
+        }
+
+        function spawnFloatingText(x, y, text, color = '#fef08a') {
+            gameState.floatingTexts.push({
+                x, y, text, color,
+                life: 0.95,
+                maxLife: 0.95
+            });
+        }
+
+        function spawnBurst(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const speed = 55 + Math.random() * 120;
+                gameState.particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 40,
+                    size: 3 + Math.random() * 4,
+                    color,
+                    life: 0.45 + Math.random() * 0.25,
+                    maxLife: 0.7
+                });
+            }
+        }
+
+        function updateGame(dt) {
+            gameState.elapsed += dt;
+
+            if (gameState.boostTimer > 0) gameState.boostTimer = Math.max(0, gameState.boostTimer - dt);
+            if (gameState.speedShieldTimer > 0) gameState.speedShieldTimer = Math.max(0, gameState.speedShieldTimer - dt);
+            if (gameState.invulnTimer > 0) gameState.invulnTimer = Math.max(0, gameState.invulnTimer - dt);
+
+            const { index, stage } = getCurrentStageByElapsed(gameState.elapsed);
+            gameState.stageIndex = index;
+            if (index !== gameState.lastStageIndex) {
+                gameState.lastStageIndex = index;
+                if (index > 0) {
+                    SoundFX.stageUp();
+                    addScore(150);
+                    spawnFloatingText(gameState.player.x + 16, gameState.player.y - 24, `ผ่านด่าน! +${Math.round(150 * getMultiplier())}`, '#6ee7b7');
+                }
+                if (index > 0 && index % 3 === 0 && !gameState.quizCheckpointsShown[index]) {
+                    gameState.quizCheckpointsShown[index] = true;
+                    triggerStageQuiz(index);
+                    return;
+                }
+                triggerStageBanner(stage);
+            }
+
+            const { w, floorY } = getLogicalSize();
+            const p = gameState.player;
+
+            p.underDesk = gameState.desks.some(d => {
+                const dx = d.xRatio * w;
+                const dw = d.wRatio * w;
+                const pCenter = p.x + p.w * 0.5;
+                return pCenter >= dx + 4 && pCenter <= dx + dw - 4;
+            });
+
+            p.crouchingUnderDesk = inputState.duck && p.underDesk && p.onGround;
+
+            const targetH = (inputState.duck && p.onGround) ? p.duckH : p.standingH;
+            if (p.h !== targetH) {
+                const bottomY = p.y + p.h;
+                p.h = targetH;
+                p.y = bottomY - p.h;
+            }
+
+            const baseSpeed = gameState.speedShieldTimer > 0 ? 315 : 225;
+            const moveMult = p.crouchingUnderDesk ? 0.55 : 1.0;
+            let moveDir = 0;
+            if (inputState.left) moveDir -= 1;
+            if (inputState.right) moveDir += 1;
+
+            if (moveDir !== 0) {
+                p.vx = moveDir * baseSpeed * moveMult;
+                p.facing = moveDir;
+                gameState.score += dt * 14 * getMultiplier();
+            } else {
+                p.vx *= Math.pow(0.001, dt);
+                if (Math.abs(p.vx) < 4) p.vx = 0;
+            }
+
+            if (p.crouchingUnderDesk) {
+                gameState.score += dt * 28 * getMultiplier();
+            }
+
+            if (inputState.jumpPressed) {
+                inputState.jumpPressed = false;
+                if (p.onGround && !p.crouchingUnderDesk) {
+                    p.vy = -510;
+                    p.onGround = false;
+                    SoundFX.jump();
+                    spawnBurst(p.x + p.w * 0.5, floorY, '#cbd5e1', 5);
+                }
+            }
+
+            p.vy += 1280 * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+
+            const minX = 24;
+            const maxX = w - p.w - 28;
+            if (p.x < minX) { p.x = minX; p.vx = 0; }
+            if (p.x > maxX) { p.x = maxX; p.vx = 0; }
+
+            if (p.y + p.h >= floorY) {
+                p.y = floorY - p.h;
+                p.vy = 0;
+                p.onGround = true;
+            }
+
+            if (stage.exitOpen) {
+                const exitX = w - 76;
+                const exitY = floorY - 84;
+                if (aabbOverlap(p.x, p.y, p.w, p.h, exitX, exitY, 54, 84)) {
+                    gameState.escapedExit = true;
+                    const finishBonus = 1000 + Math.round(gameState.hp * 8);
+                    gameState.score += finishBonus;
+                    gameState.running = false;
+                    SoundFX.win();
+                    finishGameSession(true, finishBonus);
+                    return;
+                }
+            }
+
+            gameState.fallTimer -= dt;
+            if (gameState.fallTimer <= 0) {
+                gameState.fallTimer = stage.fallInterval * (0.85 + Math.random() * 0.35);
+                const kinds = ['lamp', 'book', 'rock'];
+                const kind = kinds[Math.floor(Math.random() * kinds.length)];
+                const itemSize = kind === 'rock' ? 28 : 26;
+                const spawnX = 36 + Math.random() * Math.max(80, w - 120);
+                gameState.fallingItems.push({
+                    x: spawnX,
+                    y: -30,
+                    w: itemSize,
+                    h: itemSize,
+                    vy: 155 + stage.id * 16 + Math.random() * 75,
+                    rot: Math.random() * Math.PI,
+                    vRot: (Math.random() - 0.5) * 6,
+                    kind
+                });
+            }
+
+            gameState.bonusTimer -= dt;
+            if (gameState.bonusTimer <= 0) {
+                gameState.bonusTimer = stage.bonusInterval * (0.85 + Math.random() * 0.35);
+                const bTypes = ['medkit', 'water_torch', 'whistle_bag'];
+                const bType = bTypes[Math.floor(Math.random() * bTypes.length)];
+                const bx = 56 + Math.random() * Math.max(100, w - 160);
+                const onGroundSpawn = Math.random() < 0.55;
+                const by = onGroundSpawn ? floorY - 34 : floorY - 96 - Math.random() * 40;
+                gameState.bonuses.push({
+                    x: bx,
+                    y: by,
+                    w: 28,
+                    h: 28,
+                    type: bType,
+                    bobPhase: Math.random() * Math.PI * 2,
+                    life: 8.5
+                });
+            }
+
+            if (stage.hurdleInterval > 0) {
+                gameState.hurdleTimer -= dt;
+                if (gameState.hurdleTimer <= 0) {
+                    gameState.hurdleTimer = stage.hurdleInterval * (0.88 + Math.random() * 0.3);
+                    const tall = stage.id >= 7 && Math.random() < 0.45;
+                    const hh = tall ? 38 : 26;
+                    const hw = tall ? 30 : 28;
+                    const fromLeft = Math.random() < 0.5;
+                    gameState.hurdles.push({
+                        x: fromLeft ? -hw : w + hw,
+                        y: floorY - hh,
+                        w: hw,
+                        h: hh,
+                        vx: (fromLeft ? 1 : -1) * (85 + stage.id * 8),
+                        tall
+                    });
+                }
+            }
+
+            for (let i = gameState.fallingItems.length - 1; i >= 0; i--) {
+                const it = gameState.fallingItems[i];
+                it.y += it.vy * dt;
+                it.rot += it.vRot * dt;
+
+                let blockedByDesk = false;
+                for (const d of gameState.desks) {
+                    const dx = d.xRatio * w;
+                    const dw = d.wRatio * w;
+                    const deskTopY = floorY - 66;
+                    if (aabbOverlap(it.x, it.y, it.w, it.h, dx, deskTopY, dw, 14) && it.vy > 0) {
+                        blockedByDesk = true;
+                        spawnBurst(it.x + it.w * 0.5, deskTopY, '#fbbf24', 5);
+                        gameState.fallingItems.splice(i, 1);
+                        break;
+                    }
+                }
+                if (blockedByDesk) continue;
+
+                if (aabbOverlap(p.x + 4, p.y + 4, p.w - 8, p.h - 6, it.x + 3, it.y + 3, it.w - 6, it.h - 6)) {
+                    gameState.fallingItems.splice(i, 1);
+                    applyPlayerDamage(12, it.x + it.w * 0.5, it.y + it.h * 0.5, 'ของหล่นกระแทก!');
+                    continue;
+                }
+
+                if (it.y > floorY + 20) {
+                    spawnBurst(it.x + it.w * 0.5, floorY, '#94a3b8', 4);
+                    gameState.fallingItems.splice(i, 1);
+                }
+            }
+
+            for (let i = gameState.hurdles.length - 1; i >= 0; i--) {
+                const hObj = gameState.hurdles[i];
+                hObj.x += hObj.vx * dt;
+
+                if (aabbOverlap(p.x + 5, p.y + 4, p.w - 10, p.h - 4, hObj.x + 3, hObj.y + 3, hObj.w - 6, hObj.h - 4)) {
+                    gameState.hurdles.splice(i, 1);
+                    applyPlayerDamage(14, hObj.x + hObj.w * 0.5, hObj.y + hObj.h * 0.5, 'สะดุดสิ่งกีดขวาง!');
+                    continue;
+                }
+
+                if (hObj.x < -80 || hObj.x > w + 80) {
+                    gameState.hurdles.splice(i, 1);
+                }
+            }
+
+            for (let i = gameState.bonuses.length - 1; i >= 0; i--) {
+                const b = gameState.bonuses[i];
+                b.bobPhase += dt * 4.2;
+                b.life -= dt;
+                const drawY = b.y + Math.sin(b.bobPhase) * 4;
+
+                if (aabbOverlap(p.x, p.y, p.w, p.h, b.x - 4, drawY - 4, b.w + 8, b.h + 8)) {
+                    collectBonus(b, b.x + b.w * 0.5, drawY + b.h * 0.5);
+                    gameState.bonuses.splice(i, 1);
+                    continue;
+                }
+
+                if (b.life <= 0) {
+                    gameState.bonuses.splice(i, 1);
+                }
+            }
+
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                const pt = gameState.particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.vy += 320 * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) gameState.particles.splice(i, 1);
+            }
+
+            for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = gameState.floatingTexts[i];
+                ft.y -= 34 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) gameState.floatingTexts.splice(i, 1);
+            }
+
+            if (gameState.hp <= 0) {
+                gameState.hp = 0;
+                gameState.running = false;
+                SoundFX.lose();
+                finishGameSession(false, 0);
+                return;
+            }
+
+            if (gameState.elapsed >= TOTAL_DURATION) {
+                gameState.elapsed = TOTAL_DURATION;
+                gameState.running = false;
+                const timeBonus = Math.round(gameState.hp * 5);
+                gameState.score += timeBonus;
+                SoundFX.win();
+                finishGameSession(true, timeBonus);
+            }
+        }
+
+        function collectBonus(bonus, cx, cy) {
+            SoundFX.bonus();
+            if (bonus.type === 'medkit') {
+                gameState.hp = Math.min(gameState.maxHp, gameState.hp + 12);
+                const pts = addScore(250);
+                spawnBurst(cx, cy, '#fb7185', 10);
+                spawnFloatingText(cx, cy - 10, `+12% HP & +${pts}`, '#fda4af');
+            } else if (bonus.type === 'water_torch') {
+                gameState.boostTimer = 6.0;
+                const pts = addScore(300);
+                spawnBurst(cx, cy, '#38bdf8', 10);
+                spawnFloatingText(cx, cy - 10, `+${pts} & คูณ 1.5x (6วิ)`, '#7dd3fc');
+            } else if (bonus.type === 'whistle_bag') {
+                gameState.speedShieldTimer = 4.5;
+                const pts = addScore(400);
+                spawnBurst(cx, cy, '#fbbf24', 10);
+                spawnFloatingText(cx, cy - 10, `+${pts} & วิ่งไว+กันชน!`, '#fde047');
+            }
+        }
+
+        function applyPlayerDamage(amount, hitX, hitY, label) {
+            if (gameState.invulnTimer > 0) return;
+
+            if (gameState.speedShieldTimer > 0) {
+                gameState.invulnTimer = 0.55;
+                SoundFX.bonus();
+                spawnBurst(hitX, hitY, '#fde047', 8);
+                spawnFloatingText(hitX, hitY - 10, 'เกราะฉุกเฉินกันไว้!', '#fef08a');
+                return;
+            }
+
+            gameState.hp = Math.max(0, gameState.hp - amount);
+            gameState.invulnTimer = 0.85;
+            SoundFX.hit();
+            spawnBurst(hitX, hitY, '#f43f5e', 10);
+            spawnFloatingText(hitX, hitY - 12, `${label} -${amount}% HP`, '#fda4af');
+        }
+
+        function aabbOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+            return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+        }
+
+        function finishGameSession(survived, bonusEarned) {
+            const stagesCleared = survived ? 10 : Math.max(1, gameState.stageIndex + 1);
+            const finalScore = Math.round(gameState.score);
+            recordScore(gameState.playerName, stagesCleared, finalScore);
+
+            document.getElementById('result-summary-box').classList.remove('hidden');
+            const badge = document.getElementById('result-badge');
+            const headline = document.getElementById('result-headline');
+            const detail = document.getElementById('result-detail');
+
+            if (survived) {
+                badge.className = 'inline-block px-3 py-0.5 rounded-full text-xs font-extrabold border border-slate-900 bg-emerald-300 text-slate-950';
+                badge.textContent = gameState.escapedExit ? 'อพยพถึงประตู EXIT สำเร็จ!' : 'รอดชีวิตครบทั้ง 10 ด่าน!';
+                headline.textContent = `ยอดเยี่ยมมาก ${gameState.playerName}! เอาชีวิตรอดครบทั้ง 10 ด่าน`;
+                detail.textContent = `ได้รับโบนัสปิดฉาก +${bonusEarned.toLocaleString('th-TH')} แต้ม และบันทึกลงตารางคะแนนห้องเรียนแล้ว`;
+            } else {
+                badge.className = 'inline-block px-3 py-0.5 rounded-full text-xs font-extrabold border border-slate-900 bg-rose-300 text-slate-950';
+                badge.textContent = `หยุดที่ด่าน ${stagesCleared}/10`;
+                headline.textContent = `สู้ต่อไป ${gameState.playerName}! ไปถึงด่านที่ ${stagesCleared} จาก 10 ด่าน`;
+                detail.textContent = `จำไว้ว่าเมื่อสั่นแรงให้มุดใต้โต๊ะ หมอบ เกาะโต๊ะ และเก็บไอเทมโบนัสระหว่างทาง • บันทึกคะแนนลงตารางแล้ว`;
+            }
+
+            document.getElementById('result-final-score').textContent = finalScore.toLocaleString('th-TH');
+            document.getElementById('result-stages-cleared').textContent = `${stagesCleared}/10`;
+
+            switchView('board');
+        }
+
+        /* =====================================================================
+         * 7. การอัปเดต HUD บนหน้าจอ HTML
+         * ===================================================================== */
+        function syncHud() {
+            const stageObj = STAGES[gameState.stageIndex] || STAGES[0];
+            const remainingTime = Math.max(0, TOTAL_DURATION - gameState.elapsed);
+
+            document.getElementById('hud-stage').textContent = stageObj.id;
+            document.getElementById('hud-time').textContent = remainingTime.toFixed(1);
+            document.getElementById('hud-stage-title').textContent = `ด่าน ${stageObj.id}: ${stageObj.name}`;
+
+            const hpPct = Math.max(0, Math.min(100, Math.round(gameState.hp)));
+            const hpBar = document.getElementById('hud-hp-bar');
+            hpBar.style.width = `${hpPct}%`;
+            if (hpPct > 55) {
+                hpBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150';
+            } else if (hpPct > 25) {
+                hpBar.className = 'h-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-150';
+            } else {
+                hpBar.className = 'h-full bg-gradient-to-r from-rose-600 to-red-500 transition-all duration-150';
+            }
+            document.getElementById('hud-hp-text').textContent = `${hpPct}%`;
+
+            document.getElementById('hud-score').textContent = Math.round(gameState.score).toLocaleString('th-TH');
+            document.getElementById('hud-mult').textContent = `x${getMultiplier().toFixed(1)}`;
+
+            const bonusContainer = document.getElementById('hud-active-bonuses');
+            const pills = [];
+            if (gameState.boostTimer > 0) {
+                pills.push(`<span class="bonus-pill px-2.5 py-0.5 text-xs font-extrabold bg-sky-300 text-slate-950">💧🔦 คูณโบนัส +0.5x (${gameState.boostTimer.toFixed(1)}วิ)</span>`);
+            }
+            if (gameState.speedShieldTimer > 0) {
+                pills.push(`<span class="bonus-pill px-2.5 py-0.5 text-xs font-extrabold bg-amber-300 text-slate-950">📣🎒 วิ่งไว+กันชน (${gameState.speedShieldTimer.toFixed(1)}วิ)</span>`);
+            }
+            if (pills.length > 0) {
+                bonusContainer.innerHTML = pills.join('');
+            } else {
+                bonusContainer.innerHTML = `<span class="text-xs font-semibold text-slate-600">เก็บไอเทมระหว่างทางเพื่อรับโบนัส HP, ตัวคูณคะแนน, ความเร็ว และเกราะกันอันตราย</span>`;
+            }
+
+            const coverEl = document.getElementById('hud-cover-status');
+            if (gameState.player.crouchingUnderDesk) {
+                coverEl.textContent = '🛡️ หมอบเกาะโต๊ะใต้กำบัง (ได้แต้มคูณเพิ่ม)';
+                coverEl.className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-300 text-slate-950 border border-slate-900';
+            } else if (gameState.player.underDesk) {
+                coverEl.textContent = 'ใต้โต๊ะแล้ว! กด หมอบ/เกาะ เพื่อรับแต้มคูณเพิ่ม';
+                coverEl.className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-200 text-slate-950 border border-slate-900';
+            } else {
+                coverEl.textContent = 'ยืนพร้อมเคลื่อนไหว';
+                coverEl.className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 border border-slate-400';
+            }
+        }
+
+        /* =====================================================================
+         * 8. การวาดฉากห้องเรียนแบบ 3D-Shaded บนแคนวาส
+         * ===================================================================== */
+        function drawScene() {
+            if (!ctx) return;
+            const { w, h, floorY } = getLogicalSize();
+            const stage = STAGES[gameState.stageIndex] || STAGES[0];
+
+            const shakeMag = stage.shake * (gameState.player.crouchingUnderDesk ? 0.55 : 1.0);
+            const sx = (Math.random() - 0.5) * 2 * shakeMag;
+            const sy = (Math.random() - 0.5) * 2 * shakeMag;
+
+            ctx.save();
+            ctx.clearRect(0, 0, w, h);
+            ctx.translate(sx, sy);
+
+            const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+            if (stage.id === 2 || stage.id === 8) {
+                wallGrad.addColorStop(0, '#3b2824');
+                wallGrad.addColorStop(0.6, '#573a32');
+                wallGrad.addColorStop(1, '#2b1d1a');
+            } else if (stage.id >= 6) {
+                wallGrad.addColorStop(0, '#243447');
+                wallGrad.addColorStop(0.65, '#334861');
+                wallGrad.addColorStop(1, '#1b2736');
+            } else {
+                wallGrad.addColorStop(0, '#263547');
+                wallGrad.addColorStop(0.65, '#364b63');
+                wallGrad.addColorStop(1, '#202d3c');
+            }
+            ctx.fillStyle = wallGrad;
+            ctx.fillRect(-20, -20, w + 40, floorY + 20);
+
+            const ceilingGrad = ctx.createLinearGradient(0, 0, 0, 34);
+            ceilingGrad.addColorStop(0, '#0f172a');
+            ceilingGrad.addColorStop(1, '#475569');
+            ctx.fillStyle = ceilingGrad;
+            ctx.fillRect(-20, -20, w + 40, 52);
+            ctx.strokeStyle = '#090d16';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-20, 32);
+            ctx.lineTo(w + 20, 32);
+            ctx.stroke();
+
+            drawClassroomWindow(w * 0.14, 58, Math.min(120, w * 0.16), 74, stage.id >= 2 && stage.id <= 5);
+            drawClassroomWindow(w * 0.52, 58, Math.min(120, w * 0.16), 74, stage.id >= 6 && stage.id <= 8);
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+            ctx.lineWidth = 1.5;
+            roundRect(ctx, 18, 44, Math.min(280, w * 0.42), 24, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fde68a';
+            ctx.font = '700 12px "Prompt", "Noto Sans Thai", sans-serif';
+            ctx.fillText(`ด่าน ${stage.id}/10 • ${stage.name}`, 26, 60);
+
+            drawExitDoor(w - 78, floorY - 86, 56, 86, stage.exitOpen);
+
+            const floorGrad = ctx.createLinearGradient(0, floorY, 0, h + 20);
+            floorGrad.addColorStop(0, '#8c6239');
+            floorGrad.addColorStop(0.22, '#6d4a29');
+            floorGrad.addColorStop(1, '#362313');
+            ctx.fillStyle = floorGrad;
+            ctx.fillRect(-20, floorY, w + 40, h - floorY + 25);
+
+            ctx.fillStyle = '#d99b52';
+            ctx.fillRect(-20, floorY, w + 40, 4);
+            ctx.strokeStyle = '#181009';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-20, floorY);
+            ctx.lineTo(w + 20, floorY);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(24, 16, 9, 0.35)';
+            ctx.lineWidth = 1.5;
+            const tileStep = 64;
+            for (let tx = 0; tx < w + tileStep; tx += tileStep) {
+                ctx.beginPath();
+                ctx.moveTo(tx, floorY + 4);
+                ctx.lineTo(tx - 16, h + 20);
+                ctx.stroke();
+            }
+
+            if (stage.fissureActive) {
+                const fissureSpots = [w * 0.34, w * 0.62];
+                fissureSpots.forEach(fx => {
+                    ctx.fillStyle = '#1e110a';
+                    ctx.beginPath();
+                    ctx.moveTo(fx - 14, floorY + 2);
+                    ctx.lineTo(fx + 14, floorY + 2);
+                    ctx.lineTo(fx + 6, floorY + 22);
+                    ctx.lineTo(fx - 18, floorY + 22);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                });
+            }
+
+            gameState.desks.forEach(d => {
+                draw3DDesk(d.xRatio * w, floorY, d.wRatio * w, 66);
+            });
+
+            gameState.hurdles.forEach(hObj => {
+                draw3DHurdle(hObj);
+            });
+
+            gameState.bonuses.forEach(b => {
+                const drawY = b.y + Math.sin(b.bobPhase) * 4;
+                draw3DBonus(b.x, drawY, b.w, b.h, b.type);
+            });
+
+            gameState.fallingItems.forEach(it => {
+                draw3DFallingItem(it);
+            });
+
+            draw3DPlayer(gameState.player, floorY);
+
+            gameState.particles.forEach(pt => {
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.fillRect(pt.x - pt.size * 0.5, pt.y - pt.size * 0.5, pt.size, pt.size);
+            });
+            ctx.globalAlpha = 1;
+
+            gameState.floatingTexts.forEach(ft => {
+                ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.font = '800 13px "Prompt", "Noto Sans Thai", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+            });
+            ctx.globalAlpha = 1;
+            ctx.textAlign = 'left';
+
+            if (stage.smokeActive) {
+                const smokeGrad = ctx.createLinearGradient(0, floorY - 120, 0, floorY);
+                smokeGrad.addColorStop(0, 'rgba(203, 213, 225, 0)');
+                smokeGrad.addColorStop(1, 'rgba(203, 213, 225, 0.24)');
+                ctx.fillStyle = smokeGrad;
+                ctx.fillRect(-20, floorY - 120, w + 40, 120);
+            }
+
+            ctx.restore();
+        }
+
+        function drawClassroomWindow(x, y, winW, winH, cracked) {
+            ctx.fillStyle = 'rgba(9, 13, 22, 0.35)';
+            ctx.fillRect(x + 5, y + 6, winW, winH);
+
+            const g = ctx.createLinearGradient(x, y, x + winW, y + winH);
+            g.addColorStop(0, '#bae6fd');
+            g.addColorStop(0.5, '#7dd3fc');
+            g.addColorStop(1, '#38bdf8');
+            ctx.fillStyle = g;
+            ctx.fillRect(x, y, winW, winH);
+
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x, y, winW, winH);
+            ctx.beginPath();
+            ctx.moveTo(x + winW * 0.5, y);
+            ctx.lineTo(x + winW * 0.5, y + winH);
+            ctx.moveTo(x, y + winH * 0.5);
+            ctx.lineTo(x + winW, y + winH * 0.5);
+            ctx.stroke();
+
+            if (cracked) {
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(x + winW * 0.2, y + 8);
+                ctx.lineTo(x + winW * 0.45, y + winH * 0.45);
+                ctx.lineTo(x + winW * 0.75, y + winH * 0.32);
+                ctx.stroke();
+            }
+        }
+
+        function drawExitDoor(x, y, dw, dh, isOpen) {
+            if (isOpen) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.24)';
+                ctx.beginPath();
+                ctx.arc(x + dw * 0.5, y + dh * 0.5, 58, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            const doorGrad = ctx.createLinearGradient(x, y, x + dw, y + dh);
+            if (isOpen) {
+                doorGrad.addColorStop(0, '#34d399');
+                doorGrad.addColorStop(1, '#047857');
+            } else {
+                doorGrad.addColorStop(0, '#64748b');
+                doorGrad.addColorStop(1, '#334155');
+            }
+            ctx.fillStyle = doorGrad;
+            roundRect(ctx, x, y, dw, dh, 6);
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            ctx.fillStyle = isOpen ? '#fef08a' : '#cbd5e1';
+            roundRect(ctx, x + 6, y + 8, dw - 12, 18, 4);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '800 10px "Prompt", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(isOpen ? 'EXIT!' : 'EXIT', x + dw * 0.5, y + 21);
+            ctx.textAlign = 'left';
+        }
+
+        function draw3DDesk(x, floorY, deskW, deskH) {
+            const topY = floorY - deskH;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+            ctx.fillRect(x + 4, floorY - 3, deskW + 4, 8);
+
+            const legW = 8;
+            ctx.fillStyle = '#475569';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.fillRect(x + 8, topY + 12, legW, deskH - 12);
+            ctx.strokeRect(x + 8, topY + 12, legW, deskH - 12);
+
+            ctx.fillRect(x + deskW - 16, topY + 12, legW, deskH - 12);
+            ctx.strokeRect(x + deskW - 16, topY + 12, legW, deskH - 12);
+
+            const frontGrad = ctx.createLinearGradient(x, topY, x, topY + 14);
+            frontGrad.addColorStop(0, '#f59e0b');
+            frontGrad.addColorStop(1, '#b45309');
+            ctx.fillStyle = frontGrad;
+            roundRect(ctx, x, topY, deskW, 13, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.moveTo(x, topY);
+            ctx.lineTo(x + 10, topY - 7);
+            ctx.lineTo(x + deskW + 10, topY - 7);
+            ctx.lineTo(x + deskW, topY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        function draw3DHurdle(hObj) {
+            const g = ctx.createLinearGradient(hObj.x, hObj.y, hObj.x + hObj.w, hObj.y + hObj.h);
+            g.addColorStop(0, hObj.tall ? '#fb7185' : '#fb923c');
+            g.addColorStop(1, hObj.tall ? '#be123c' : '#c2410c');
+            ctx.fillStyle = g;
+            roundRect(ctx, hObj.x, hObj.y, hObj.w, hObj.h, 5);
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(hObj.x + 5, hObj.y + 6, hObj.w - 10, 5);
+        }
+
+        function draw3DBonus(x, y, bw, bh, type) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+            ctx.beginPath();
+            ctx.arc(x + bw * 0.5, y + bh * 0.5, bw * 0.72, 0, Math.PI * 2);
+            ctx.fill();
+
+            let bg1 = '#fb7185', bg2 = '#e11d48', tag = '+HP';
+            if (type === 'water_torch') {
+                bg1 = '#38bdf8'; bg2 = '#0284c7'; tag = '1.5x';
+            } else if (type === 'whistle_bag') {
+                bg1 = '#fde047'; bg2 = '#d97706'; tag = '⚡🛡️';
+            }
+
+            const grad = ctx.createLinearGradient(x, y, x + bw, y + bh);
+            grad.addColorStop(0, bg1);
+            grad.addColorStop(1, bg2);
+            ctx.fillStyle = grad;
+            roundRect(ctx, x, y, bw, bh, 7);
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            ctx.fillStyle = type === 'whistle_bag' ? '#0f172a' : '#ffffff';
+            ctx.font = '800 10px "Prompt", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(tag, x + bw * 0.5, y + bh * 0.63);
+            ctx.textAlign = 'left';
+        }
+
+        function draw3DFallingItem(it) {
+            ctx.save();
+            ctx.translate(it.x + it.w * 0.5, it.y + it.h * 0.5);
+            ctx.rotate(it.rot);
+
+            const g = ctx.createLinearGradient(-it.w * 0.5, -it.h * 0.5, it.w * 0.5, it.h * 0.5);
+            if (it.kind === 'lamp') {
+                g.addColorStop(0, '#fde047');
+                g.addColorStop(1, '#ca8a04');
+            } else if (it.kind === 'book') {
+                g.addColorStop(0, '#60a5fa');
+                g.addColorStop(1, '#1d4ed8');
+            } else {
+                g.addColorStop(0, '#94a3b8');
+                g.addColorStop(1, '#334155');
+            }
+
+            ctx.fillStyle = g;
+            roundRect(ctx, -it.w * 0.5, -it.h * 0.5, it.w, it.h, 5);
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function draw3DPlayer(p, floorY) {
+            if (gameState.invulnTimer > 0 && Math.floor(gameState.invulnTimer * 18) % 2 === 0) {
+                return;
+            }
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(p.x + p.w * 0.5, floorY + 2, p.w * 0.48, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (gameState.speedShieldTimer > 0) {
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(p.x + p.w * 0.5, p.y + p.h * 0.5, Math.max(p.w, p.h) * 0.62, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            const isCrouching = p.h < p.standingH - 4;
+            const bodyGrad = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
+            bodyGrad.addColorStop(0, '#34d399');
+            bodyGrad.addColorStop(1, '#047857');
+
+            if (isCrouching) {
+                ctx.fillStyle = bodyGrad;
+                roundRect(ctx, p.x - 2, p.y + 8, p.w + 6, p.h - 8, 8);
+                ctx.fill();
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath();
+                ctx.arc(p.x + (p.facing > 0 ? p.w - 4 : 6), p.y + 12, 8.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = bodyGrad;
+                roundRect(ctx, p.x + 4, p.y + 20, p.w - 8, p.h - 20, 7);
+                ctx.fill();
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath();
+                ctx.arc(p.x + p.w * 0.5, p.y + 11, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                const eyeOffset = p.facing > 0 ? 3.5 : -3.5;
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(p.x + p.w * 0.5 + eyeOffset, p.y + 10, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function roundRect(context, x, y, w, h, r) {
+            const radius = Math.min(r, Math.abs(w) * 0.5, Math.abs(h) * 0.5);
+            context.beginPath();
+            context.moveTo(x + radius, y);
+            context.arcTo(x + w, y, x + w, y + h, radius);
+            context.arcTo(x + w, y + h, x, y + h, radius);
+            context.arcTo(x, y + h, x, y, radius);
+            context.arcTo(x, y, x + w, y, radius);
+            context.closePath();
+        }
+
+        window.toggleSound = toggleSound;
+
+        /* =====================================================================
+         * 9. เริ่มต้นหน้าเว็บ
+         * ===================================================================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            renderLeaderboard();
+            renderSlide();
+            resizeCanvas();
+        });
+    </script>
+</body>
+</html>
